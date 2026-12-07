@@ -11,7 +11,7 @@ azimuth, not a loop on a timer. The water is a slow swell with eased motion, not
 constant scroll: glints gather speed and settle, and nothing re-randomises from
 frame to frame.
 
-Version 1.3.2. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Version 1.3.3. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
 Project page: https://lisa-eyb-work.github.io/eyb-desktop/
 
 ## Install
