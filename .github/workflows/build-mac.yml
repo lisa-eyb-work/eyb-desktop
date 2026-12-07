@@ -70,6 +70,9 @@ jobs:
           cd out
           mv "EYB Desktop-${{ matrix.platform }}-${{ matrix.arch }}" "EYB Desktop"
           cp "$GITHUB_WORKSPACE/START-HERE-AR.txt" "EYB Desktop/"
+          # The AGPL text must travel with the download, not only inside app.asar.
+          # Electron's own LICENSE stays as-is; ours sits next to it.
+          cp "$GITHUB_WORKSPACE/LICENSE" "EYB Desktop/LICENSE-AGPL-3.0.txt"
           zip -qry9 "$RUNNER_TEMP/${{ matrix.zip_name }}" "EYB Desktop"
           ls -la "$RUNNER_TEMP/${{ matrix.zip_name }}"
 
