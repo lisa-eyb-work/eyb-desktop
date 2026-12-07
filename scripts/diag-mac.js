@@ -59,12 +59,13 @@ app.whenReady().then(async () => {
   })();
 
   /* ---- 1. tray, created exactly the way src/main/tray.js does it ---- */
-  const iconPath = path.join(app.getAppPath(), 'assets', 'trayTemplate.png');
+  const iconPath = path.join(__dirname, '..', 'assets', 'trayTemplate.png');
   const trayInfo = { iconPath, exists: fs.existsSync(iconPath) };
   let img = nativeImage.createFromPath(iconPath);
   trayInfo.emptyFromPath = img.isEmpty();
   trayInfo.sizeFromPath = img.isEmpty() ? null : img.getSize();
-  if (!img.isEmpty()) { img = img.resize({ width: 18, height: 18 }); img.setTemplateImage(true); }
+  trayInfo.at2xExists = fs.existsSync(iconPath.replace(/\.png$/, '@2x.png'));
+  if (!img.isEmpty()) img.setTemplateImage(true);
   trayInfo.emptyAfterResize = img.isEmpty();
   const tray = new Tray(img);
   tray.setToolTip('EYB diag');

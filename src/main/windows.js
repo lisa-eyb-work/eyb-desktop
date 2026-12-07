@@ -55,4 +55,8 @@ function send(channel, payload) {
   }
 }
 
-module.exports = { init, buildAll, all, send, widgetWindow: () => widgetWindow };
+function sceneWindow() {
+  return sceneWindows.find((w) => w && !w.isDestroyed()) || null;
+}
+
+module.exports = { init, buildAll, all, send, widgetWindow: () => widgetWindow, sceneWindow };
