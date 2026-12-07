@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Western Desert · EYB Desktop</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0714;overflow:hidden}
+  #stage{position:fixed;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #wrap{position:relative;line-height:0;flex:0 0 auto;will-change:transform}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+</style>
+<script src="../../src/shared/sun.js"></script>
+<script src="../../src/renderer/eyb-fallback.js"></script>
+<script src="../../src/renderer/pixel-kit.js"></script>
+<script src="../../src/renderer/scene-runtime.js"></script>
+</head>
+<body>
+<div id="stage"><div id="wrap"><canvas id="cv" width="320" height="200"></canvas></div></div>
+<script>
+"use strict";
+const W = 320, H = 200, FPS = 30;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d', { alpha: false });
+const g = EYBPixel.buffer(ctx, W, H);
+const rgb = EYBPixel.rgb, lerp = EYBPixel.lerp, clamp = EYBPixel.clamp, bayer = EYBPixel.bayer;
+
+let NIGHT = 0.2, SUN_X = 176, SUN_Y = 78;
+
+/* ---------- palettes: [day, night] ---------- */
+const SKY_TOP  = [[74, 138, 198], [10, 12, 34]];
+const SKY_HOR  = [[250, 214, 150], [52, 34, 66]];
+const SUN_CORE = [[255, 246, 214], [206, 198, 226]];
+const SUN_GLOW = [[255, 196, 120], [92, 84, 132]];
+const DUNE = [
+  [[236, 200, 144], [42, 36, 56]],
+  [[214, 168, 112], [32, 28, 46]],
+  [[176, 128, 82],  [24, 21, 36]],
+  [[132, 92, 58],   [16, 14, 26]],
+  [[92, 62, 40],    [10, 9, 18]]
+];
+const RIM = [[255, 224, 176], [70, 62, 92]];
+
+function mix(pair, n) { return rgb(lerp(pair[0][0], pair[1][0], n), lerp(pair[0][1], pair[1][1], n), lerp(pair[0][2], pair[1][2], n)); }
+
+/* ---------- sky ---------- */
+function paintSky() {
+  const top = mix(SKY_TOP, NIGHT), hor = mix(SKY_HOR, NIGHT);
+  const t0 = (top >> 0), h0 = (hor >> 0);
+  const tr = top & 255, tg = (top >> 8) & 255, tb = (top >> 16) & 255;
+  const hr = hor & 255, hg = (hor >> 8) & 255, hb = (hor >> 16) & 255;
+  for (let y = 0; y < 150; y++) {
+    const u = Math.pow(y / 150, 0.85);
+    const a = rgb(lerp(tr, hr, u), lerp(tg, hg, u), lerp(tb, hb, u));
+    const b = rgb(lerp(tr, hr, Math.min(1, u + 0.06)), lerp(tg, hg, Math.min(1, u + 0.06)), lerp(tb, hb, Math.min(1, u + 0.06)));
+    const o = y * W;
+    for (let x = 0; x < W; x++) g.buf[o + x] = bayer(x, y) / 16 < (u * 0.9) % 1 ? b : a;
+  }
+  void t0; void h0;
+}
+
+/* ---------- stars ---------- */
+const STARS = [];
+(function () {
+  let s = 987654321;
+  const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < 70; i++) STARS.push({ x: rnd() * W, y: rnd() * 120, p: rnd() * 6.28, b: 0.4 + rnd() * 0.6 });
+})();
+function drawStars(t) {
+  if (NIGHT < 0.05) return;
+  const c = rgb(255, 248, 226);
+  for (const s of STARS) {
+    const a = NIGHT * s.b * (0.65 + 0.35 * Math.sin(t * 1.4 + s.p));
+    if (a < 0.12) continue;
+    if (bayer(s.x | 0, s.y | 0) / 16 < a) g.px(s.x, s.y, c);
+  }
+}
+
+/* ---------- sun ---------- */
+function drawSun() {
+  const core = mix(SUN_CORE, NIGHT), glow = mix(SUN_GLOW, NIGHT);
+  const r = 11;
+  for (let dy = -r - 5; dy <= r + 5; dy++) {
+    for (let dx = -r - 6; dx <= r + 6; dx++) {
+      const d = Math.sqrt(dx * dx + dy * dy * 1.15);
+      const x = SUN_X + dx, y = SUN_Y + dy;
+      if (d < r - 2) g.px(x, y, core);
+      else if (d < r) { if (bayer(x, y) / 16 < 0.7) g.px(x, y, core); }
+      else if (d < r + 5 && bayer(x, y) / 16 < 0.22) g.px(x, y, glow);
+    }
+  }
+}
+
+/* ---------- dunes ---------- */
+const LAYERS = [
+  { base: 108, amp: 9,  f1: 0.013, f2: 0.031, ph: 0.6, band: 0 },
+  { base: 126, amp: 13, f1: 0.010, f2: 0.024, ph: 2.3, band: 1 },
+  { base: 146, amp: 16, f1: 0.008, f2: 0.019, ph: 4.1, band: 2 },
+  { base: 170, amp: 18, f1: 0.006, f2: 0.015, ph: 1.4, band: 3 },
+  { base: 196, amp: 20, f1: 0.005, f2: 0.011, ph: 5.2, band: 4 }
+];
+function crest(l, x) {
+  const a = Math.sin(x * l.f1 + l.ph) * 0.68;
+  const b = Math.sin(x * l.f2 + l.ph * 2.1) * 0.32;
+  return Math.round(l.base - l.amp * (a + b));
+}
+function drawDunes(t) {
+  const cols = DUNE.map((p) => mix(p, NIGHT));
+  const rim = mix(RIM, NIGHT);
+  for (let li = 0; li < LAYERS.length; li++) {
+    const l = LAYERS[li];
+    const c = cols[l.band];
+    const dark = cols[Math.min(4, l.band + 1)];
+    const drift = t * 0.9 * (li + 1) * 0.25;
+    for (let x = 0; x < W; x++) {
+      const y = crest(l, x + drift);
+      /* sand falls away from the crest: lighter at the top edge, darker down */
+      for (let yy = y; yy < H; yy++) {
+        const u = Math.min(1, (yy - y) / 46);
+        if (bayer(x, yy) / 16 < 0.10 + u * 0.55) g.px(x, yy, dark);
+        else g.px(x, yy, c);
+      }
+      /* the crest catches the light on the sun's side */
+      const towardSun = clamp(1 - Math.abs(x - SUN_X) / 190, 0, 1);
+      if (towardSun > 0.5) {
+        const a = (towardSun - 0.5) * 1.1;
+        if (bayer(x, y) / 16 < a) g.px(x, y, rim);
+        if (bayer(x, y + 1) / 16 < a * 0.3) g.px(x, y + 1, rim);
+      }
+    }
+  }
+}
+
+/* ---------- wind-blown sand ---------- */
+const GRAINS = [];
+(function () {
+  let s = 24680;
+  const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < 46; i++) GRAINS.push({ x: rnd() * W, y: 120 + rnd() * 76, v: 6 + rnd() * 22, len: 1 + (rnd() * 3 | 0), a: 0.15 + rnd() * 0.3 });
+})();
+function drawSand(t) {
+  const c = mix([[255, 238, 198], [150, 140, 170]], NIGHT);
+  for (const s of GRAINS) {
+    const x = ((s.x + t * s.v) % (W + 20)) - 10;
+    const y = Math.round(s.y + Math.sin(t * 1.2 + s.x) * 2);
+    if (bayer(x | 0, y) / 16 < s.a) g.hline(Math.round(x), y, s.len, c);
+  }
+}
+
+/* ---------- acacia ---------- */
+function drawTree() {
+  const trunk = mix([[74, 48, 30], [8, 7, 14]], NIGHT);
+  const leaf = mix([[58, 74, 44], [10, 12, 20]], NIGHT);
+  const bx = 252, by = 168;
+  for (let i = 0; i < 22; i++) {
+    const x = bx + Math.round(Math.sin(i * 0.22) * 4);
+    g.rect(x, by - i, 2, 1, trunk);
+  }
+  /* a flat acacia canopy: a wide, thin ellipse of leaf pixels */
+  const tx = bx + 3, ty = by - 23;
+  for (let dy = -4; dy <= 4; dy++) {
+    const half = Math.round(Math.sqrt(Math.max(0, 1 - (dy / 4.6) * (dy / 4.6))) * 15);
+    for (let dx = -half; dx <= half; dx++) {
+      const edge = Math.abs(dx) > half - 3 || dy > 2;
+      if (edge && bayer(tx + dx, ty + dy) / 16 > 0.45) continue;
+      g.px(tx + dx, ty + dy + Math.round((dx * dx) / 90), leaf);
+    }
+  }
+  /* branches reaching out under the canopy */
+  for (let i = -12; i <= 12; i += 4) g.px(tx + i, ty + 3 + Math.round(Math.abs(i) / 6), trunk);
+}
+
+/* ---------- frame ---------- */
+function render(t) {
+  paintSky();
+  drawStars(t);
+  drawSun();
+  drawDunes(t);
+  drawSand(t);
+  drawTree();
+  g.commit();
+}
+
+const QS = new URLSearchParams(location.search);
+const FREEZE = QS.has('t') ? (parseFloat(QS.get('t')) || 0) : null;
+let loop = null, fitted = null;
+
+const scene = EYBScene.start({ fps: FPS });
+scene.onUpdate(function (s) {
+  const sun = (s && s.sun) || {};
+  if (typeof sun.night === 'number') NIGHT = sun.night;
+  const across = typeof sun.across === 'number' ? sun.across : 0.5;
+  SUN_X = Math.round(40 + 240 * across);
+  SUN_Y = Math.round(58 + 56 * NIGHT);
+  if (loop) loop.setFps(scene.fps());
+  if (FREEZE !== null) render(FREEZE);
+});
+
+const wrap = document.getElementById('wrap');
+fitted = EYBPixel.fit({ canvas: cv, wrap: wrap, W: W, H: H, topBias: 40, bottomBias: 10 });
+function frame(t) {
+  const dpr = window.devicePixelRatio || 1;
+  if (dpr !== fitted.dpr) fitted.apply();
+  render(t);
+}
+loop = EYBPixel.loop({ render: frame, fps: FPS, frozenAt: FREEZE || 0 });
+document.addEventListener('visibilitychange', function () { document.hidden ? loop.stop() : loop.start(); });
+
+if (FREEZE !== null) render(FREEZE);
+else { render(0); loop.start(); }
+</script>
+</body>
+</html>

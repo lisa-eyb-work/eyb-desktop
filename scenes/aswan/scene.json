@@ -1,0 +1,10 @@
+{
+  "id": "aswan",
+  "name": "Aswan Sunset",
+  "author": "EYB Tech",
+  "description": "The Nile at Aswan, with the Nubian village on the far bank and feluccas on the water. The sky, the sun's place in it and the light on the water follow the real sun at your location.",
+  "entry": "index.html",
+  "width": 320,
+  "height": 200,
+  "followSun": true
+}

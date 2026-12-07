@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cairo Skyline · EYB Desktop</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0714;overflow:hidden}
+  #stage{position:fixed;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #wrap{position:relative;line-height:0;flex:0 0 auto;will-change:transform}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+</style>
+<script src="../../src/shared/sun.js"></script>
+<script src="../../src/renderer/eyb-fallback.js"></script>
+<script src="../../src/renderer/pixel-kit.js"></script>
+<script src="../../src/renderer/scene-runtime.js"></script>
+</head>
+<body>
+<div id="stage"><div id="wrap"><canvas id="cv" width="320" height="200"></canvas></div></div>
+<script>
+"use strict";
+const W = 320, H = 200, FPS = 30, RIVER = 152;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d', { alpha: false });
+const g = EYBPixel.buffer(ctx, W, H);
+const rgb = EYBPixel.rgb, lerp = EYBPixel.lerp, clamp = EYBPixel.clamp, bayer = EYBPixel.bayer;
+
+let NIGHT = 0.7, SUN_X = 190;
+
+const SKY_TOP = [[86, 132, 190], [8, 9, 28]];
+const SKY_HOR = [[252, 186, 128], [44, 30, 58]];
+const BUILD = [
+  [[120, 132, 158], [26, 26, 44]],
+  [[92, 102, 128],  [18, 18, 32]],
+  [[62, 70, 94],    [11, 11, 22]]
+];
+const WINDOW_LIT = rgb(255, 208, 128);
+const WINDOW_OFF = rgb(30, 34, 58);
+const WATER_TOP = [[168, 176, 196], [30, 30, 52]];
+const WATER_BOT = [[96, 104, 132],  [9, 10, 20]];
+
+function mix(pair, n) {
+  return rgb(lerp(pair[0][0], pair[1][0], n), lerp(pair[0][1], pair[1][1], n), lerp(pair[0][2], pair[1][2], n));
+}
+
+function paintSky() {
+  const top = mix(SKY_TOP, NIGHT), hor = mix(SKY_HOR, NIGHT);
+  const tr = top & 255, tg = (top >> 8) & 255, tb = (top >> 16) & 255;
+  const hr = hor & 255, hg = (hor >> 8) & 255, hb = (hor >> 16) & 255;
+  for (let y = 0; y < RIVER; y++) {
+    const u = Math.pow(y / RIVER, 0.8);
+    const a = rgb(lerp(tr, hr, u), lerp(tg, hg, u), lerp(tb, hb, u));
+    const b = rgb(lerp(tr, hr, Math.min(1, u + 0.08)), lerp(tg, hg, Math.min(1, u + 0.08)), lerp(tb, hb, Math.min(1, u + 0.08)));
+    const o = y * W;
+    for (let x = 0; x < W; x++) g.buf[o + x] = bayer(x, y) / 16 < ((u * 7) % 1) * 0.8 ? b : a;
+  }
+}
+
+const STARS = [];
+(function () {
+  let s = 4242;
+  const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < 60; i++) STARS.push({ x: rnd() * W, y: rnd() * 90, p: rnd() * 6.28, b: 0.4 + rnd() * 0.6 });
+})();
+function drawStars(t) {
+  if (NIGHT < 0.15) return;
+  const c = rgb(255, 246, 224);
+  for (const s of STARS) {
+    const a = (NIGHT - 0.1) * s.b * (0.6 + 0.4 * Math.sin(t * 1.3 + s.p));
+    if (a < 0.12) continue;
+    if (bayer(s.x | 0, s.y | 0) / 16 < a) g.px(s.x, s.y, c);
+  }
+}
+
+/* A crescent moon, only when it is actually night. */
+function drawMoon() {
+  if (NIGHT < 0.35) return;
+  const c = rgb(248, 244, 222), r = 9, cx = 262, cy = 34;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const d2 = Math.sqrt((dx - 5) * (dx - 5) + (dy + 2) * (dy + 2));
+      if (d < r && d2 > r - 2) g.px(cx + dx, cy + dy, c);
+    }
+  }
+}
+
+/* ---------- skyline ---------- */
+const BLOCKS = [];
+(function () {
+  let s = 777;
+  const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < 26; i++) {
+    BLOCKS.push({
+      x: (i * 13 + rnd() * 6) | 0,
+      w: 9 + (rnd() * 12 | 0),
+      h: 18 + (rnd() * 46 | 0),
+      depth: rnd() < 0.45 ? 0 : (rnd() < 0.7 ? 1 : 2),
+      seed: rnd() * 100
+    });
+  }
+  BLOCKS.sort((a, b) => b.depth - a.depth);
+})();
+
+function drawSkyline(t) {
+  const cols = BUILD.map((p) => mix(p, NIGHT));
+  for (const b of BLOCKS) {
+    const base = RIVER - (b.depth === 0 ? 14 : b.depth === 1 ? 6 : 0);
+    const top = base - b.h;
+    const c = cols[b.depth];
+    g.rect(b.x, top, b.w, base - top, c);
+    g.hline(b.x, top, b.w, mix([[160, 170, 190], [46, 44, 66]], NIGHT));
+    /* windows: 2x2 with a 3px pitch; each one has its own switch-on moment */
+    for (let wy = top + 3; wy < base - 3; wy += 4) {
+      for (let wx = b.x + 2; wx < b.x + b.w - 2; wx += 3) {
+        const lit = Math.sin(b.seed + wx * 0.7 + wy * 0.3) * 0.5 + 0.5;
+        const threshold = 0.55 - NIGHT * 0.5;
+        if (lit > threshold) {
+          const flick = Math.sin(t * 0.7 + wx + wy) > -0.9;
+          g.rect(wx, wy, 2, 2, flick ? WINDOW_LIT : rgb(220, 176, 110));
+        } else {
+          g.rect(wx, wy, 2, 2, WINDOW_OFF);
+        }
+      }
+    }
+  }
+}
+
+/* Two minarets with domes and crescents, the thing you actually see in Cairo. */
+function minaret(x, base, h, w) {
+  const c = mix([[146, 154, 176], [34, 32, 54]], NIGHT);
+  const edge = mix([[196, 204, 220], [58, 54, 78]], NIGHT);
+  g.rect(x, base - h, w, h, c);                    /* shaft */
+  g.vline(x, base - h, h, edge);
+  g.rect(x - 2, base - h + 8, w + 4, 2, edge);     /* balcony */
+  g.rect(x + 1, base - h - 10, w - 2, 10, c);      /* shaft above the balcony */
+  /* dome, sitting on the shaft */
+  const cx = x + 1 + ((w - 2) >> 1);
+  const r = Math.max(2, ((w - 2) >> 1) + 1);
+  for (let dy = 0; dy <= r + 1; dy++) {
+    const ww = Math.round(Math.sqrt(Math.max(0, (r + 1) * (r + 1) - dy * dy)));
+    g.hline(cx - ww, base - h - 10 - dy, ww * 2 + 1, c);
+  }
+  /* finial */
+  g.px(cx, base - h - 12 - r - 2, WINDOW_LIT);
+  g.px(cx + 1, base - h - 12 - r - 3, WINDOW_LIT);
+  if (NIGHT > 0.3) g.rect(x, base - h + 5, w, 2, rgb(255, 214, 140));
+}
+
+/* ---------- river and bridge ---------- */
+function drawRiver(t) {
+  const top = mix(WATER_TOP, NIGHT), bot = mix(WATER_BOT, NIGHT);
+  const tr = top & 255, tg = (top >> 8) & 255, tb = (top >> 16) & 255;
+  const br = bot & 255, bg = (bot >> 8) & 255, bb = (bot >> 16) & 255;
+  for (let y = RIVER; y < H; y++) {
+    const u = (y - RIVER) / (H - RIVER);
+    const c1 = rgb(lerp(tr, br, u), lerp(tg, bg, u), lerp(tb, bb, u));
+    const c2 = rgb(lerp(tr, br, u) * 1.12 + 4, lerp(tg, bg, u) * 1.1 + 3, lerp(tb, bb, u) * 1.12 + 8);
+    const o = y * W;
+    for (let x = 0; x < W; x++) g.buf[o + x] = bayer(x, y) / 16 < 0.22 + 0.12 * Math.sin(y * 1.7) ? c2 : c1;
+  }
+  /* reflected lights: short vertical dashes under the lit windows */
+  for (const b of BLOCKS) {
+    if (b.depth === 2) continue;
+    for (let wx = b.x + 2; wx < b.x + b.w - 2; wx += 3) {
+      if (Math.sin(b.seed + wx) * 0.5 + 0.5 < 0.5) continue;
+      const len = 3 + ((wx * 7) % 6);
+      const x = wx + Math.round(Math.sin(t * 0.6 + wx) * 1.5);
+      for (let i = 0; i < len; i++) {
+        if (bayer(x, RIVER + 4 + i) / 16 < 0.45 - i * 0.05) g.px(x, RIVER + 4 + i, rgb(255, 206, 140));
+      }
+    }
+  }
+}
+
+function drawBridge(t) {
+  const y = 172;
+  const deck = mix([[126, 118, 108], [20, 18, 30]], NIGHT);
+  g.hline(0, y, W, deck);
+  g.hline(0, y + 1, W, mix([[92, 86, 80], [14, 12, 22]], NIGHT));
+  /* traffic: two directions, headlights one way, tail lights the other */
+  for (let i = 0; i < 7; i++) {
+    const x = Math.round(((t * (14 + i * 3) + i * 47) % (W + 30)) - 15);
+    g.rect(x, y - 2, 3, 2, rgb(255, 236, 190));
+    g.px(x - 1, y - 1, rgb(255, 220, 160));
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = Math.round(W - (((t * (11 + i * 4) + i * 61) % (W + 30)) - 15));
+    g.rect(x, y + 2, 2, 1, rgb(228, 88, 76));
+  }
+  /* lamp posts */
+  for (let x = 14; x < W; x += 34) {
+    g.vline(x, y - 7, 7, deck);
+    if (NIGHT > 0.25) g.px(x, y - 8, rgb(255, 216, 150));
+  }
+}
+
+function render(t) {
+  paintSky();
+  drawStars(t);
+  drawMoon();
+  drawSkyline(t);
+  minaret(38, RIVER - 2, 52, 6);
+  minaret(96, RIVER - 2, 44, 5);
+  minaret(286, RIVER - 2, 58, 6);
+  drawRiver(t);
+  drawBridge(t);
+  g.commit();
+}
+
+const QS = new URLSearchParams(location.search);
+const FREEZE = QS.has('t') ? (parseFloat(QS.get('t')) || 0) : null;
+let loop = null, fitted = null;
+
+const scene = EYBScene.start({ fps: FPS });
+scene.onUpdate(function (s) {
+  const sun = (s && s.sun) || {};
+  if (typeof sun.night === 'number') NIGHT = sun.night;
+  const across = typeof sun.across === 'number' ? sun.across : 0.5;
+  SUN_X = Math.round(40 + 240 * across);
+  if (loop) loop.setFps(scene.fps());
+  if (FREEZE !== null) render(FREEZE);
+});
+
+const wrap = document.getElementById('wrap');
+fitted = EYBPixel.fit({ canvas: cv, wrap: wrap, W: W, H: H, topBias: 30, bottomBias: 8 });
+function frame(t) {
+  const dpr = window.devicePixelRatio || 1;
+  if (dpr !== fitted.dpr) fitted.apply();
+  render(t);
+}
+loop = EYBPixel.loop({ render: frame, fps: FPS, frozenAt: FREEZE || 0 });
+document.addEventListener('visibilitychange', function () { document.hidden ? loop.stop() : loop.start(); });
+
+if (FREEZE !== null) render(FREEZE);
+else { render(0); loop.start(); }
+</script>
+</body>
+</html>

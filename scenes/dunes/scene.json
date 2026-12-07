@@ -1,0 +1,10 @@
+{
+  "id": "dunes",
+  "name": "Western Desert",
+  "author": "EYB Tech",
+  "description": "Layered dunes in the Western Desert, with wind-blown sand and a lone acacia. The light, the sun's place in the sky and the stars follow the real sun at your location.",
+  "entry": "index.html",
+  "width": 320,
+  "height": 200,
+  "followSun": true
+}
