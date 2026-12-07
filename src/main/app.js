@@ -14,6 +14,7 @@ const state = require('./state');
 const windows = require('./windows');
 const tray = require('./tray');
 const catalog = require('../../widgets/catalog.json');
+const updater = require('./updater');
 
 let stateTimer = null;
 let statsTimer = null;
@@ -80,6 +81,8 @@ function registerIpc() {
   });
   ipcMain.handle('eyb:reload', () => { rebuild(); return true; });
   ipcMain.handle('eyb:open-scenes', () => shell.openPath(scenes.dir()));
+  ipcMain.handle('eyb:update-check', () => updater.check(false));
+  ipcMain.handle('eyb:update-status', () => updater.status());
 }
 
 function start() {
@@ -104,6 +107,14 @@ function start() {
     registerIpc();
     rebuild();
     tray.build(onChange);
+
+    const cfg = settings.get();
+    if (!cfg.updates || cfg.updates.check !== false) {
+      updater.init({
+        intervalHours: (cfg.updates && cfg.updates.intervalHours) || 24,
+        onChange: () => tray.build(onChange)
+      });
+    }
 
     await resolveLocationAndWeather(true);
     broadcastState();

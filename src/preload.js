@@ -19,5 +19,8 @@ contextBridge.exposeInMainWorld('eyb', {
   catalog: () => ipcRenderer.invoke('eyb:catalog'),
   setWidget: (id, on) => ipcRenderer.invoke('eyb:set-widget', id, on),
   reload: () => ipcRenderer.invoke('eyb:reload'),
-  openScenesFolder: () => ipcRenderer.invoke('eyb:open-scenes')
+  openScenesFolder: () => ipcRenderer.invoke('eyb:open-scenes'),
+
+  updateStatus: () => ipcRenderer.invoke('eyb:update-status'),
+  checkForUpdates: () => ipcRenderer.invoke('eyb:update-check')
 });

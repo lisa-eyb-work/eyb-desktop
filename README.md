@@ -9,7 +9,8 @@ The scene follows the **real sun** at your location: the sky, the sun's place in
 the frame and the light on the water are driven by the actual solar altitude and
 azimuth, not a loop on a timer.
 
-Version 1.1.0. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Version 1.2.0. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Project page: https://lisa-eyb-work.github.io/eyb-desktop/
 
 ## Install
 
@@ -114,11 +115,13 @@ on a macOS runner, runs the self-test and attaches the zip to a GitHub Release.
 
 ```
 main.js                 entry point
-src/main/               app lifecycle, windows, tray, settings, state, weather
+src/main/               app lifecycle, windows, tray, settings, state, weather, updater
 src/platform/           everything OS-specific: darwin.js, win32.js, linux.js
 src/renderer/           pixel-kit, scene runtime, widget SDK, browser fallback
 src/shared/             sun, prayer times, Hijri date, time-zone table (no deps)
 scenes/<id>/            a scene: scene.json + the page it draws
+Casks/                  the Homebrew cask
+docs/                   the project page (GitHub Pages) + docs/windows.md
 widgets/builtin/        the widgets that ship enabled
 widgets/examples/       two example widgets to copy
 scripts/check.js        the self-test above
@@ -130,10 +133,34 @@ The whole app talks to the OS through `src/platform/index.js`; nothing else chec
 (`src/preload.js` -> `window.eyb`), and the same pages work in a plain browser
 without Electron, which is how they are inspected headlessly.
 
+## Updates
+
+Menu bar -> **Updates**. The app asks GitHub for the latest release of this
+repository, compares that tag with its own version, and when there is a newer one
+it downloads the release zip into `~/Downloads` and shows you where it is. There is
+no auto-update library and nothing installs itself: you unzip and replace the app.
+The check runs about fifteen seconds after launch and then once a day
+(`updates.intervalHours` in settings.json; `"check": false` turns it off).
+
+## Homebrew
+
+```bash
+brew tap lisa-eyb-work/eyb
+brew install --cask eyb-desktop
+```
+
+The cask lives in this repository at `Casks/eyb-desktop.rb` and in the tap at
+[lisa-eyb-work/homebrew-eyb](https://github.com/lisa-eyb-work/homebrew-eyb). It
+installs the same unsigned zip, so the right-click -> Open note applies.
+
+## Project page
+
+[docs/index.html](docs/index.html) is the project page (served at
+https://lisa-eyb-work.github.io/eyb-desktop/): download, the three scenes, install
+steps and the update behaviour.
+
 ## Roadmap
 
-- Phase 2: Homebrew cask, a small updater that reads the latest GitHub release
-  (no auto-update library), a project site with a scene gallery.
 - Phase 3: a Windows build. The packaging is wired; the missing piece is
   desktop-level window placement, written up in [docs/windows.md](docs/windows.md).
 
