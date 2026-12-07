@@ -76,6 +76,48 @@ let tx = 0, idle = 0;
 let words = { sail: '', ship: '' };
 let night = 0.4;
 
+/* The hull mark: a felucca silhouette, drawn at the framebuffer's own scale and
+   stamped immediately before the wordmark on the cruise ship's hull. The sprite
+   is 12x12 with its ink box 11x10 inside it, so the drawing is placed by its ink
+   and not by its box. */
+let markPixels = null;
+let markOn = true;
+
+function loadMark() {
+  const img = new Image();
+  img.onload = function () {
+    const cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    const cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    const data = cx.getImageData(0, 0, cv.width, cv.height).data;
+    const dots = [];
+    let x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < cv.height; y++) {
+      for (let x = 0; x < cv.width; x++) {
+        if (data[(y * cv.width + x) * 4 + 3] > 96) {
+          dots.push([x, y]);
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (!dots.length) return;
+    markPixels = { dots: dots, x0: x0, y0: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    if (current) build(current);
+  };
+  img.onerror = function () { console.log('hull mark: the sprite did not load'); };
+  img.src = 'sprites/aswan-hull-mark-12.png';
+}
+
+function stampMark(fb, x0, y0, ink, alpha) {
+  if (!markPixels) return;
+  const dots = markPixels.dots;
+  for (let i = 0; i < dots.length; i++) fb.px(x0 + dots[i][0], y0 + dots[i][1], ink, alpha);
+}
+
 /* ---------- the words ---------- */
 
 /* The app's 3x5 font, one framebuffer pixel per font pixel: five fb px tall, which
@@ -103,22 +145,55 @@ function drawLine(fb, text, centreX, baseline, maxWidth, ink, alpha) {
   }
 }
 
+/* The same line, but starting at a given column instead of centred. */
+function drawLineAt(fb, text, x0, baseline, ink, alpha) {
+  const font = window.EYBMicroFont;
+  if (!font || !text) return;
+  const y0 = Math.round(baseline - 5);
+  for (let i = 0; i < text.length; i++) {
+    const glyph = font.GLYPHS[text[i]] || font.GLYPHS[' '];
+    for (let r = 0; r < 5; r++) {
+      const bits = glyph[r];
+      for (let k = 0; k < 3; k++) {
+        if (bits & (4 >> k)) fb.px(x0 + i * 4 + k, y0 + r, ink, alpha);
+      }
+    }
+  }
+}
+
 function stampSail(fb, set) {
   const ink = (INK[set] || INK.sunset).sail;
   const spot = (TEXT.sail[set] || TEXT.sail.sunset);
   if (!ink || !spot || !words.sail) return;
-  const lines = window.EYBSceneText ? window.EYBSceneText.sailLines(words.sail) : [words.sail];
-  const shown = lines.slice(0, 2);
-  const top = spot.baseline - (shown.length > 1 ? 7 : 0);
-  shown.forEach(function (line, i) {
-    drawLine(fb, line, spot.x, top + i * 7, spot.maxWidth, ink[0], ink[1]);
-  });
+  /* One line, as the art's measurements allow. Sunset carries three characters. */
+  const limit = set === 'sunset' ? 3 : (window.EYBSceneText ? window.EYBSceneText.LIMITS.sail : 8);
+  const line = window.EYBSceneText ? window.EYBSceneText.clean(words.sail, limit) : words.sail.slice(0, limit);
+  drawLine(fb, line, spot.x, spot.baseline, spot.maxWidth, ink[0], ink[1]);
 }
 
 function stampShip(fb, set) {
   const ink = (INK[set] || INK.sunset).ship;
   if (!ink || !words.ship) return;
-  drawLine(fb, words.ship, TEXT.ship.x, TEXT.ship.baseline, TEXT.ship.maxWidth, ink[0], ink[1]);
+  const font = window.EYBMicroFont;
+  if (!font) return;
+  const room = Math.floor((TEXT.ship.maxWidth + 1) / 4);
+  let line = words.ship;
+  if (line.length > room) line = window.EYBSceneText ? window.EYBSceneText.clean(line, room) : line.slice(0, room);
+  const w = font.width(line);
+  const mark = markOn ? markPixels : null;
+  /* Six framebuffer pixels of air between the ink and the word, and the pair
+     centred on the hull's printed surface. */
+  const gap = mark ? 6 : 0;
+  const total = w + (mark ? gap + mark.w : 0);
+  let x0 = Math.round(TEXT.ship.x - total / 2);
+  if (mark) {
+    /* The ink's bottom row sits on the letters' bottom row, so the felucca floats
+       level with the words. */
+    const my = Math.round(TEXT.ship.baseline - mark.h);
+    stampMark(fb, x0 - mark.x0, my - mark.y0, ink[0], ink[1]);
+    x0 += mark.w + gap;
+  }
+  drawLineAt(fb, line, x0, TEXT.ship.baseline, ink[0], ink[1]);
 }
 
 /* ---------- the layer stack ---------- */
@@ -207,6 +282,10 @@ scene.onUpdate(function (s) {
     words = { sail: s.sceneText.sail || '', ship: s.sceneText.ship || '' };
     if (changed) build(setFor(night));
   }
+  if (s && typeof s.mark === 'boolean') {
+    const want = s.mark;
+    if (want !== markOn) { markOn = want; if (current) build(current); }
+  }
   if (s && typeof s.interactive === 'boolean' && s.interactive !== interactive) {
     interactive = s.interactive;
     startLife().show(interactive);
@@ -227,6 +306,7 @@ setInterval(function () { idle += 16; if (nodes.length) apply(); }, 250);
 
 window.addEventListener('resize', fit);
 fit();
+loadMark();
 build('sunset');
 
 /* A harness and a diag run can drive the same path a pointer takes. */
