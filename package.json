@@ -18,7 +18,7 @@
   "scripts": {
     "start": "electron .",
     "check": "node scripts/check.js",
-    "package:mac": "electron-packager . \"EYB Desktop\" --platform=darwin --arch=x64 --app-bundle-id=com.eybtech.desktop --overwrite --out=out",
+    "package:mac": "electron-packager . \"EYB Desktop\" --platform=darwin --arch=x64 --app-bundle-id=com.eybtech.desktop --extend-info=build/Info.plist --overwrite --out=out",
     "package:win": "electron-packager . \"EYB Desktop\" --platform=win32 --arch=x64 --app-bundle-id=com.eybtech.desktop --overwrite --out=out"
   },
   "devDependencies": {

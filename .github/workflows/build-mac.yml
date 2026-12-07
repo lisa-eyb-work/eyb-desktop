@@ -61,6 +61,7 @@ jobs:
             --arch=${{ matrix.arch }} \
             --app-bundle-id=com.eybtech.desktop \
             --app-version="$VERSION" \
+            --extend-info="$GITHUB_WORKSPACE/build/Info.plist" \
             --out=out \
             --overwrite
 

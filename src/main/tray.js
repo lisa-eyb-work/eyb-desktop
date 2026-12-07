@@ -10,6 +10,18 @@ const updater = require('./updater');
 const ui = require('./ui-state');
 
 let tray = null;
+let trayEmpty = false;
+
+function loginItemOn() {
+  try { return !!app.getLoginItemSettings().openAtLogin; } catch (e) { return false; }
+}
+
+function setLoginItem(on) {
+  try {
+    app.setLoginItemSettings({ openAtLogin: !!on });
+    return !!app.getLoginItemSettings().openAtLogin;
+  } catch (e) { return false; }
+}
 
 function build(onChange) {
   const cfg = settings.get();
@@ -66,6 +78,8 @@ function build(onChange) {
     { label: 'Open widgets folder', click: () => shell.openPath(path.join(app.getAppPath(), 'widgets')) },
     { label: 'Open settings file', click: () => shell.openPath(settings.filePath()) },
     { type: 'separator' },
+    { label: 'Launch at login', type: 'checkbox', checked: loginItemOn(), click: (item) => { setLoginItem(item.checked); onChange('login'); } },
+    { type: 'separator' },
     { label: 'Quit EYB Desktop', click: () => app.quit() }
   ];
 
@@ -73,12 +87,17 @@ function build(onChange) {
   const img = platform.prepareTrayImage(nativeImage, iconPath);
 
   if (!tray) {
-    tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
-    if (img.isEmpty()) tray.setTitle('EYB');
+    trayEmpty = img.isEmpty();
+    tray = new Tray(trayEmpty ? nativeImage.createEmpty() : img);
     tray.setToolTip('EYB Desktop');
+    /* If the image could not be loaded, the item still has to be findable and
+       clickable: a text title is better than an invisible status item. */
+    if (trayEmpty) tray.setTitle('EYB');
+    tray.setIgnoreDoubleClickEvents(true);
+    tray.__eybEmpty = trayEmpty;
   }
   tray.setContextMenu(Menu.buildFromTemplate(template));
   return tray;
 }
 
-module.exports = { build };
+module.exports = { build, current: () => tray, loginItemOn, setLoginItem };
