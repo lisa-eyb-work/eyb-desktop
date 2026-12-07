@@ -9,7 +9,7 @@ The scene follows the **real sun** at your location: the sky, the sun's place in
 the frame and the light on the water are driven by the actual solar altitude and
 azimuth, not a loop on a timer.
 
-Version 1.2.0. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Version 1.2.1. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
 Project page: https://lisa-eyb-work.github.io/eyb-desktop/
 
 ## Install
