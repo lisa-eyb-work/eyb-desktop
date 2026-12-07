@@ -76,20 +76,13 @@ let tx = 0, idle = 0;
 let words = { sail: '', ship: '' };
 let night = 0.4;
 
-/* Where the sail mark sits, per set: its ink centre in layer pixels, as measured.
-   Sunset gets it a little smaller so it does not crowd the sail. */
-const MARK = {
-  day:    { x: 265,  y: 599, scale: 1 },
-  sunset: { x: 1387, y: 637, scale: 1 },
-  night:  { x: 220,  y: 618, scale: 1 }
-};
-const MARK_CENTRE = { x: 12, y: 10 };
-let markPixels = null;
+/* The badge that sits before the wordmark on the cruise ship's hull, sunset and
+   night only. 16x16 with its centre at (8,8); one framebuffer pixel is two screen
+   px, so it is sampled every other pixel and drawn 1:1 at 8x8. */
+let badgePixels = null;
 let markOn = true;
 
-/* The mark is a white silhouette, so its shape is all that is needed: read the
-   pixels once, then stamp them in the set's sail ink. */
-function loadMark() {
+function loadBadge() {
   const img = new Image();
   img.onload = function () {
     const cv = document.createElement('canvas');
@@ -97,37 +90,24 @@ function loadMark() {
     const cx = cv.getContext('2d');
     cx.drawImage(img, 0, 0);
     const data = cx.getImageData(0, 0, cv.width, cv.height).data;
-    const px = [];
-    for (let y = 0; y < cv.height; y++) {
-      for (let x = 0; x < cv.width; x++) {
-        if (data[(y * cv.width + x) * 4 + 3] > 96) px.push([x, y]);
+    const half = [];
+    for (let y = 0; y < cv.height; y += 2) {
+      for (let x = 0; x < cv.width; x += 2) {
+        if (data[(y * cv.width + x) * 4 + 3] > 96) half.push([x / 2, y / 2]);
       }
     }
-    /* One framebuffer pixel is two screen px, so the 24x22 sprite is sampled
-       every other pixel: 12x11, the 22 px tall mark the art measured. */
-    const half = [];
-    for (let i = 0; i < px.length; i++) {
-      if (px[i][0] % 2 === 0 && px[i][1] % 2 === 0) half.push([px[i][0] / 2, px[i][1] / 2]);
-    }
-    markPixels = { w: cv.width, h: cv.height, px: px, half: half };
+    badgePixels = { w: cv.width, h: cv.height, half: half };
     if (current) build(current);
   };
-  img.onerror = function () { console.log('sail mark: the sprite did not load'); };
-  img.src = 'sprites/aswan-sail-mark-lateen.png';
+  img.onerror = function () { console.log('sail mark: the badge sprite did not load'); };
+  img.src = 'sprites/aswan-sail-mark-badge-16.png';
 }
 
-function stampMark(fb, set) {
-  const spot = MARK[set];
-  const ink = (INK[set] || INK.sunset).sail;
-  if (!markOn || !markPixels || !spot || !ink) return;
-  /* The measured centre is in frame px; the framebuffer is (frame + 144) / 2. */
-  const cx = (spot.x + 144) / 2;
-  const cy = spot.y / 2;
-  const x0 = Math.round(cx - MARK_CENTRE.x / 2);
-  const y0 = Math.round(cy - MARK_CENTRE.y / 2);
-  const list = markPixels.half || [];
+function stampBadge(fb, x0, y0, ink, alpha) {
+  if (!badgePixels) return;
+  const list = badgePixels.half;
   for (let i = 0; i < list.length; i++) {
-    fb.px(x0 + list[i][0], y0 + list[i][1], ink[0], ink[1]);
+    fb.px(x0 + list[i][0], y0 + list[i][1], ink, alpha);
   }
 }
 
@@ -158,22 +138,50 @@ function drawLine(fb, text, centreX, baseline, maxWidth, ink, alpha) {
   }
 }
 
+/* The same line, but starting at a given column instead of centred. */
+function drawLineAt(fb, text, x0, baseline, ink, alpha) {
+  const font = window.EYBMicroFont;
+  if (!font || !text) return;
+  const y0 = Math.round(baseline - 5);
+  for (let i = 0; i < text.length; i++) {
+    const glyph = font.GLYPHS[text[i]] || font.GLYPHS[' '];
+    for (let r = 0; r < 5; r++) {
+      const bits = glyph[r];
+      for (let k = 0; k < 3; k++) {
+        if (bits & (4 >> k)) fb.px(x0 + i * 4 + k, y0 + r, ink, alpha);
+      }
+    }
+  }
+}
+
 function stampSail(fb, set) {
   const ink = (INK[set] || INK.sunset).sail;
   const spot = (TEXT.sail[set] || TEXT.sail.sunset);
   if (!ink || !spot || !words.sail) return;
-  const lines = window.EYBSceneText ? window.EYBSceneText.sailLines(words.sail) : [words.sail];
-  const shown = lines.slice(0, 2);
-  const top = spot.baseline - (shown.length > 1 ? 7 : 0);
-  shown.forEach(function (line, i) {
-    drawLine(fb, line, spot.x, top + i * 7, spot.maxWidth, ink[0], ink[1]);
-  });
+  /* One line, as the art's measurements allow. Sunset carries three characters. */
+  const limit = set === 'sunset' ? 3 : (window.EYBSceneText ? window.EYBSceneText.LIMITS.sail : 8);
+  const line = window.EYBSceneText ? window.EYBSceneText.clean(words.sail, limit) : words.sail.slice(0, limit);
+  drawLine(fb, line, spot.x, spot.baseline, spot.maxWidth, ink[0], ink[1]);
 }
 
 function stampShip(fb, set) {
   const ink = (INK[set] || INK.sunset).ship;
   if (!ink || !words.ship) return;
-  drawLine(fb, words.ship, TEXT.ship.x, TEXT.ship.baseline, TEXT.ship.maxWidth, ink[0], ink[1]);
+  const font = window.EYBMicroFont;
+  if (!font) return;
+  const room = Math.floor((TEXT.ship.maxWidth + 1) / 4);
+  let line = words.ship;
+  if (line.length > room) line = window.EYBSceneText ? window.EYBSceneText.clean(line, room) : line.slice(0, room);
+  const w = font.width(line);
+  const badge = (markOn && badgePixels) ? badgePixels.w / 2 : 0;
+  const gap = badge ? 2 : 0;
+  let x0 = Math.round(TEXT.ship.x - (badge + gap + w) / 2);
+  if (badge) {
+    const by = Math.round(TEXT.ship.baseline - 6);
+    stampBadge(fb, x0, by, ink[0], ink[1]);
+    x0 += badge + gap;
+  }
+  drawLineAt(fb, line, x0, TEXT.ship.baseline, ink[0], ink[1]);
 }
 
 /* ---------- the layer stack ---------- */
@@ -198,7 +206,7 @@ function build(set) {
     cx.imageSmoothingEnabled = false;
     const fb = Aswan.drawLayer(name, set, 0);
     if (name === 'ship') stampShip(fb, set);
-    if (name === 'feluccas') { stampSail(fb, set); stampMark(fb, set); }
+    if (name === 'feluccas') stampSail(fb, set);
     fb.blit(cx);
     frame.appendChild(cv);
     nodes.push({ name: name, depth: DEPTH[name] || 0.3, cv: cv });
@@ -286,7 +294,7 @@ setInterval(function () { idle += 16; if (nodes.length) apply(); }, 250);
 
 window.addEventListener('resize', fit);
 fit();
-loadMark();
+loadBadge();
 build('sunset');
 
 /* A harness and a diag run can drive the same path a pointer takes. */
