@@ -72,10 +72,44 @@ frame at the rate the power state allows.
 | `scene.fps()` | frame rate the power state allows, `0` = paused |
 | `scene.power()` | `{ onBattery, locked, suspended, idleSeconds }` |
 | `scene.onUpdate(cb)` | called whenever the state changes (about once a second) |
+| `scene.pointer()` | `{ x, y, down, at }` with `x`/`y` in 0..1 across the display, or `null` until the pointer first moves |
+| `scene.onPointer(cb)` | called when the pointer moves or is pressed |
 
 `night` and `across` are already normalised for drawing: `night` is a smooth 0..1
 from the sun's altitude (0 above +8°, 1 below -8°), and `across` maps the azimuth
 from east (0) to west (1).
+
+## Pointer and physics
+
+The pointer is tracked by the layer that sits on top of the scene, not by the scene
+window, so a scene can react to the mouse without taking clicks away from the
+desktop. Movement is free: it costs nothing while the pointer is still. Clicks only
+reach a scene while the **Interactive scene** setting is on, because a desktop-level
+window that takes clicks also takes them from the desktop icons.
+
+`scene.pointer()` is all a parallax layer needs:
+
+```js
+var p = scene.pointer();
+var shift = p ? (p.x - 0.5) * 8 : 0;   // far layers move least
+```
+
+For things that can be picked up and thrown, `src/renderer/sandbox.js` gives a
+scene one integrator and one state machine instead of a set of clips:
+
+```js
+var world = EYBSandbox.createWorld({ waterY: 120 });
+var man = world.addBody({ x: 200, y: 107 });
+world.grab(man);                 // pointer down on him
+world.moveHeld(man, x, y);       // while dragging
+world.release(man, { vx, vy });  // let go, with the drag's velocity
+world.step(dt);                  // every frame
+world.drainEvents();             // splash / swim / out / home, with positions
+```
+
+The same gesture always behaves the same way: throw harder and he lands further out,
+drop him at the edge and he splashes at the edge. `scripts/test-sandbox.js` checks
+that deterministically, and `npm run check` runs it.
 
 ## Testing a scene without the app
 
