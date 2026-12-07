@@ -18,8 +18,8 @@
   "scripts": {
     "start": "electron .",
     "check": "node scripts/check.js",
-    "package:mac": "electron-packager . \"EYB Desktop\" --platform=darwin --arch=x64 --app-bundle-id=com.eybtech.desktop --extend-info=build/Info.plist --overwrite --out=out --ignore='aswan-(day|sunset|night)-1512x982\\.png$'",
-    "package:win": "electron-packager . \"EYB Desktop\" --platform=win32 --arch=x64 --app-bundle-id=com.eybtech.desktop --overwrite --out=out --ignore='aswan-(day|sunset|night)-1512x982\\.png$'"
+    "package:mac": "electron-packager . \"EYB Desktop\" --platform=darwin --arch=x64 --app-bundle-id=com.eybtech.desktop --extend-info=build/Info.plist --overwrite --out=out",
+    "package:win": "electron-packager . \"EYB Desktop\" --platform=win32 --arch=x64 --app-bundle-id=com.eybtech.desktop --overwrite --out=out"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
