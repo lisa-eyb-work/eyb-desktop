@@ -14,6 +14,7 @@
   var desktopPictureOn = false;
   var loginOn = false;
   var resetArmed = 0;
+  var website = '';
 
   function $(sel) { return document.querySelector(sel); }
   function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
@@ -178,6 +179,10 @@
     var v = cfg.version || (window.__version || '');
     if ($('#ver')) $('#ver').textContent = v;
     if ($('#foot-ver')) $('#foot-ver').textContent = 'EYB DESKTOP ' + v;
+    if ($('#foot-site') && website) {
+      $('#foot-site').textContent = website.replace(/^https?:\/\//, '').toUpperCase();
+      $('#foot-site').title = website;
+    }
     drawThumbs();
     drawWidgets();
     drawControls();
@@ -224,6 +229,7 @@
   function action(name, node) {
     if (name === 'close') { if (api.close) api.close(); return; }
     if (name === 'menubar') { if (api.openSystem) api.openSystem('menubar'); return; }
+    if (name === 'website') { if (api.openWebsite) api.openWebsite(); return; }
     if (name === 'layout') { if (api.editLayout) api.editLayout(); return; }
     if (name === 'reset-layout') { if (api.resetLayout) Promise.resolve(api.resetLayout()).then(draw); return; }
     if (name === 'scenes-folder') { if (api.openScenesFolder) api.openScenesFolder(); return; }
@@ -314,6 +320,7 @@
   });
 
   function boot() {
+    if (api.platform === 'darwin') document.body.classList.add('mac');
     var loads = [
       api.config ? api.config() : Promise.resolve(null),
       api.cities ? api.cities() : Promise.resolve([]),
@@ -321,7 +328,8 @@
       api.widgetList ? api.widgetList() : Promise.resolve([]),
       api.scenes ? api.scenes() : Promise.resolve([]),
       api.loginItem ? api.loginItem() : Promise.resolve(false),
-      api.updateStatus ? api.updateStatus() : Promise.resolve(null)
+      api.updateStatus ? api.updateStatus() : Promise.resolve(null),
+      api.links ? api.links() : Promise.resolve(null)
     ];
     Promise.all(loads).then(function (r) {
       cfg = r[0] || {};
@@ -333,6 +341,7 @@
       desktopPictureOn = !!(cfg.desktopPicture && cfg.desktopPicture.on);
       var st = $('#update-status');
       if (st) st.textContent = statusText(r[6]);
+      website = (r[7] && r[7].website) || '';
       try {
         draw();
       } catch (e) {

@@ -43,6 +43,8 @@ contextBridge.exposeInMainWorld('eyb', {
   widgetList: () => ipcRenderer.invoke('eyb:widget-list'),
   scenes: () => ipcRenderer.invoke('eyb:scenes'),
   openSettings: () => ipcRenderer.invoke('eyb:open-settings'),
+  links: () => ipcRenderer.invoke('eyb:links'),
+  openWebsite: () => ipcRenderer.invoke('eyb:open-website'),
   close: () => ipcRenderer.invoke('eyb:settings-close'),
   resetSettings: () => ipcRenderer.invoke('eyb:reset-settings'),
   loginItem: (on) => ipcRenderer.invoke('eyb:login-item', on),

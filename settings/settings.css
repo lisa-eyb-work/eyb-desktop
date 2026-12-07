@@ -3,6 +3,7 @@
 html, body { height: 100%; }
 body {
   background: #07061a; color: #cfd3f5;
+  color-scheme: dark;
   font-family: 'Silkscreen', monospace; -webkit-font-smoothing: none;
   font-size: 10px; letter-spacing: 1px;
   overflow: hidden;
@@ -24,7 +25,12 @@ body {
 }
 .close:hover { border-color: #35d6b8; color: #35d6b8; }
 
-.body { padding: 14px 16px 16px; overflow-y: auto; flex: 1 1 auto; }
+.body { padding: 14px 16px 16px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+/* macOS draws its window buttons over a frameless window's top-left corner. */
+body.mac .title { padding-left: 84px; }
+.body::-webkit-scrollbar { width: 10px; }
+.body::-webkit-scrollbar-track { background: #0b0e2e; }
+.body::-webkit-scrollbar-thumb { background: #232a5e; border-radius: 0; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
 .card { background: #0a0d28; border: 1px solid #232a5e; border-radius: 6px; padding: 12px; }
 .card.wide { grid-column: span 2; }
@@ -98,8 +104,14 @@ input[type=range].dim::-webkit-slider-thumb { background: #4a5090; }
 .grip { color: #4a5090; margin-right: 7px; }
 .foot {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  border-top: 1px solid #232a5e; margin-top: 14px; padding-top: 12px; color: #7f86c4; font-size: 9px;
+  border-top: 1px solid #232a5e; padding: 12px 16px 14px; color: #7f86c4; font-size: 9px;
+  background: #0b0e2e; flex: 0 0 auto;
 }
 .foot .btns { display: flex; gap: 8px; }
 .rule { height: 1px; background: #232a5e; margin: 10px 0; }
+.link {
+  font: inherit; font-size: 9px; letter-spacing: 1px; color: #35d6b8; background: none;
+  border: 0; padding: 0; cursor: pointer;
+}
+.link:hover { text-decoration: underline; }
 .hidden { display: none !important; }

@@ -122,6 +122,14 @@ const dangling = [...covered].filter((p) => {
 });
 check('no control points at a missing setting', dangling.length === 0, dangling.join(', '));
 
+/* ---- the company site in the footer ---- */
+check('the footer carries the company site', /data-action="website"/.test(html));
+const links = require('../src/shared/links');
+check('the site address is one constant', /^https:\/\/[a-z0-9.-]+$/i.test(links.WEBSITE), links.WEBSITE);
+const appMain = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'app.js'), 'utf8');
+check('the site opens through the main process',
+  /eyb:open-website/.test(appMain) && /links\.WEBSITE/.test(appMain));
+
 if (fails.length) {
   console.error('test-settings: ' + fails.length + ' failed');
   for (const f of fails) console.error('  FAIL ' + f);
