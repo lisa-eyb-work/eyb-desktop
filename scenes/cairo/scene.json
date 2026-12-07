@@ -1,0 +1,10 @@
+{
+  "id": "cairo",
+  "name": "Cairo Skyline",
+  "author": "EYB Tech",
+  "description": "Cairo at dusk: minarets and rooftops across the Nile, windows lighting up one by one, and traffic on the bridge. The sky and the lit windows follow the real sun at your location.",
+  "entry": "index.html",
+  "width": 320,
+  "height": 200,
+  "followSun": true
+}

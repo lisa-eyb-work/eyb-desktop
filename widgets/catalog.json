@@ -1,0 +1,49 @@
+{
+  "widgets": [
+    {
+      "id": "clock",
+      "name": "Clock",
+      "file": "builtin/clock.js"
+    },
+    {
+      "id": "cpu",
+      "name": "CPU",
+      "file": "builtin/cpu.js"
+    },
+    {
+      "id": "ram",
+      "name": "RAM",
+      "file": "builtin/ram.js"
+    },
+    {
+      "id": "disk",
+      "name": "Disk",
+      "file": "builtin/disk.js"
+    },
+    {
+      "id": "prayer",
+      "name": "Prayer times",
+      "file": "builtin/prayer.js"
+    },
+    {
+      "id": "hijri",
+      "name": "Hijri date",
+      "file": "builtin/hijri.js"
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "file": "builtin/weather.js"
+    },
+    {
+      "id": "hello",
+      "name": "Hello world (example)",
+      "file": "examples/hello.js"
+    },
+    {
+      "id": "battery",
+      "name": "Battery (example)",
+      "file": "examples/battery.js"
+    }
+  ]
+}

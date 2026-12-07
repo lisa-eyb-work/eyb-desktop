@@ -1,64 +1,146 @@
 # EYB Desktop
 
-A native-feeling desktop app for macOS that replaces the wallpaper with an animated
-pixel-art scene and puts pixel-style system widgets on top of it. One app, no
-third-party wallpaper or widget tools, no external runtime beyond the bundled
-Electron framework.
+Animated pixel-art wallpaper and pixel widgets for macOS, in one app. It draws the
+scene in a window pinned at the **desktop level** (behind your icons, below every
+normal window), puts the widget stack on top of it, and lives in the menu bar. No
+Plash, no Übersicht, no second app.
 
-Built for EYB Tech.
+The scene follows the **real sun** at your location: the sky, the sun's place in
+the frame and the light on the water are driven by the actual solar altitude and
+azimuth, not a loop on a timer.
 
-## What it does
+Version 1.1.0. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
 
-- Renders an animated pixel scene (Aswan sunset over the Nile) in a window pinned at
-  the macOS **desktop level**, so it sits behind your desktop icons and below every
-  normal window.
-- Draws pixel-style widgets (clock, CPU, RAM, disk) in a transparent desktop-level
-  layer above the scene.
-- Lives in the menu bar: reload, open the app folder, quit.
-- Follows display changes: one scene window per display, rebuilt on hot-plug.
+## Install
 
-## Run it
+Download `EYB-Desktop-mac.zip` from the [latest release](https://github.com/lisa-eyb-work/eyb-desktop/releases/latest),
+unzip it and open `EYB Desktop.app`. The build is unsigned, so the first launch
+needs right-click -> Open (or System Settings -> Privacy & Security -> Open Anyway).
 
-Download `EYB-Desktop-mac.zip` from the [latest release](https://github.com/lisa-eyb-work/eyb-desktop/releases/latest), unzip it, and
-open `EYB Desktop.app`. The build is Intel (x64) and needs macOS 11 (Big Sur) or newer.
-It is unsigned, so the first launch needs right-click -> Open (or System Settings
--> Privacy & Security -> Open Anyway).
+Quit from the menu bar (the sun icon) -> **Quit EYB Desktop**.
 
-To quit, use the menu bar item and choose **Quit EYB Desktop**.
+## What's in it
+
+**Scenes.** The wallpaper is a folder. Three ship today:
+
+| Scene | What it is |
+| --- | --- |
+| `aswan` | Sunset over the Nile at Aswan, Nubian village, feluccas |
+| `dunes` | Layered Western Desert dunes, wind-blown sand, one acacia |
+| `cairo` | Cairo at dusk: minarets, rooftops, windows lighting up, bridge traffic |
+
+Pick one from the menu bar -> **Scene**. Adding your own is a folder with a
+`scene.json` and an HTML page: see [scenes/README.md](scenes/README.md).
+
+**Widgets.** The stack is built from small scripts that draw one card each. Seven
+ship enabled:
+
+- `clock`, `cpu`, `ram`, `disk` - the four from 1.0.0, unchanged
+- `prayer` - the next prayer and the countdown, computed offline
+- `hijri` - today's Hijri date on the Umm al-Qura calendar
+- `weather` - current conditions from Open-Meteo (keyless)
+
+Two more are shipped as examples (`hello`, `battery`). Turning widgets on and off
+is a checkbox in the menu bar, or a list in `settings.json`. Writing your own takes
+about thirty lines: see [widgets/README.md](widgets/README.md).
+
+**Arabic widgets.** Prayer times, the Hijri date and the weather card are the
+Arabic-market features. Their labels are English by default because the pixel font
+(Silkscreen) has no Arabic glyphs; set `"labelLang": "ar"` in the widget options and
+the card switches to the system Arabic font, which is correct Arabic but no longer
+pixel-styled. That trade-off is deliberate and is the one thing to decide on.
+
+**Power and idle.** The app lowers the frame rate instead of burning battery:
+30 fps on power, 8 fps on battery, 2 fps after five idle minutes, and it pauses
+completely while the session is locked. All of that is configurable in
+`settings.json` under `performance`.
+
+What macOS will not tell a normal app: whether the display itself is asleep, and
+whether the screensaver is running. There is no public API for either, so "locked"
+here means the *session* is locked (`powerMonitor`'s lock-screen event) plus the
+system idle timer. The battery percentage is read through the page's Battery API,
+which macOS only exposes on machines that have a battery.
+
+## Settings
+
+`~/Library/Application Support/EYB Desktop/settings.json`, created on first run.
+Menu bar -> **Open settings file**.
+
+```json
+{
+  "scene": "aswan",
+  "location": { "latitude": null, "longitude": null, "label": null, "ipLookup": true },
+  "widgets": {
+    "enabled": ["clock", "cpu", "ram", "disk", "prayer", "hijri", "weather"],
+    "options": {
+      "prayer": { "method": "egyptian", "madhab": "shafi", "labelLang": "en" },
+      "hijri": { "labelLang": "en" },
+      "weather": { "units": "metric", "labelLang": "en" }
+    }
+  },
+  "performance": {
+    "fpsAc": 30, "fpsBattery": 8, "fpsIdle": 2,
+    "pauseWhenLocked": true, "idleAfterSeconds": 300
+  },
+  "weather": { "enabled": true, "refreshMinutes": 20 }
+}
+```
+
+**Where it thinks you are.** `latitude`/`longitude` in settings wins. Otherwise the
+app maps your time zone to a city from a bundled table (offline). Only if the zone
+is unknown does it fall back to a keyless IP geolocation lookup, cached for a week.
+Set `"ipLookup": false` to keep it fully offline. A zone is about ±30 minutes of
+solar time, which is why you can set exact coordinates if you want exact times.
+
+**Prayer methods.** `egyptian` (default), `mwl`, `isna`, `uaq`, `karachi`, `dubai`,
+`turkey`, `kuwait`, `qatar`, `singapore`; `madhab` is `shafi` or `hanafi` for Asr.
 
 ## Build from source
 
-Requires Node.js 18+ on macOS.
+Requires Node.js 18+.
 
 ```bash
 npm install
-npx electron-packager . "EYB Desktop" --platform=darwin --arch=x64 \
-  --app-bundle-id=com.eybtech.desktop --app-version=1.0.0
+npm run check          # self-test: sun, prayer times, Hijri date, scenes, widgets
+npm start              # run it (macOS)
+npm run package:mac    # build EYB Desktop.app into out/
+npm run package:win    # Windows build (packaging only; see docs/windows.md)
 ```
 
-Or push a tag: `.github/workflows/build-mac.yml` builds the app on a macOS runner
-and attaches the zip to a GitHub Release.
+Pushing a `v*` tag runs `.github/workflows/build-mac.yml`, which packages the app
+on a macOS runner, runs the self-test and attaches the zip to a GitHub Release.
 
 ## Layout
 
 ```
-main.js               window management, desktop-level windows, stats IPC
-preload.js            safe bridge between the widget page and the main process
-scene/index.html      the animated pixel scene (canvas)
-widgets/widgets.html  the widget layer (pixel cards)
-assets/               Silkscreen font (SIL OFL), tray icon
+main.js                 entry point
+src/main/               app lifecycle, windows, tray, settings, state, weather
+src/platform/           everything OS-specific: darwin.js, win32.js, linux.js
+src/renderer/           pixel-kit, scene runtime, widget SDK, browser fallback
+src/shared/             sun, prayer times, Hijri date, time-zone table (no deps)
+scenes/<id>/            a scene: scene.json + the page it draws
+widgets/builtin/        the widgets that ship enabled
+widgets/examples/       two example widgets to copy
+scripts/check.js        the self-test above
+assets/                 Silkscreen font (SIL OFL), tray icon
 ```
 
-## Notes
+The whole app talks to the OS through `src/platform/index.js`; nothing else checks
+`process.platform`. The pages talk to the app through one small bridge
+(`src/preload.js` -> `window.eyb`), and the same pages work in a plain browser
+without Electron, which is how they are inspected headlessly.
 
-- The scene is a self-contained canvas animation; it fills any window size with no
-  letterboxing and scales to Retina.
-- Widget data comes from Node (`os`, `df`) in the main process and is pushed to the
-  widget page every two seconds.
-- `type: 'desktop'` windows ignore mouse events, so nothing on the desktop is
-  clickable through them.
+## Roadmap
+
+- Phase 2: Homebrew cask, a small updater that reads the latest GitHub release
+  (no auto-update library), a project site with a scene gallery.
+- Phase 3: a Windows build. The packaging is wired; the missing piece is
+  desktop-level window placement, written up in [docs/windows.md](docs/windows.md).
 
 ## License
 
-Application code: proprietary, EYB Tech. Bundled font: Silkscreen, SIL Open Font
-License 1.1 (see `assets/OFL.txt`).
+AGPL-3.0-or-later. See [LICENSE](LICENSE). Bundled font: Silkscreen, SIL Open Font
+License 1.1 ([assets/OFL.txt](assets/OFL.txt)).
+
+If you run a modified version as a network service, the AGPL requires you to offer
+its source to the people using it.

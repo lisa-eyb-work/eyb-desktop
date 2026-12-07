@@ -1,4 +1,11 @@
-name: build-mac
+name: build
+
+# One packaging workflow for every desktop target. Today the matrix has a single
+# entry (Intel macOS). Phase 3 adds a windows row: uncomment it and set
+#   zip_name: EYB-Desktop-win.zip
+# The packaging command itself already knows how to build Windows
+# (`npm run package:win`); what Windows still needs is the desktop-level window
+# placement described in docs/windows.md.
 
 on:
   push:
@@ -10,9 +17,25 @@ permissions:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            platform: darwin
+            arch: x64
+            zip_name: EYB-Desktop-mac.zip
+            app_suffix: mac
+          # - runner: windows-2022
+          #   platform: win32
+          #   arch: x64
+          #   zip_name: EYB-Desktop-win.zip
+          #   app_suffix: win
+
     # macos-13 and macos-14 runner images are retired; macos-15-intel is the
-    # current standard x64 (Intel) macOS runner.
-    runs-on: macos-15-intel
+    # current standard x64 (Intel) macOS runner. --arch=x64 keeps the build Intel.
+    runs-on: ${{ matrix.runner }}
+
     steps:
       - uses: actions/checkout@v5
 
@@ -23,27 +46,35 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Package the app (Intel x64)
+      - name: Run the self-test
+        run: npm run check
+
+      - name: Package the app
+        shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="1.0.0"; fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
+            VERSION=$(node -p "require('./package.json').version")
+          fi
           npx electron-packager . "EYB Desktop" \
-            --platform=darwin --arch=x64 \
+            --platform=${{ matrix.platform }} \
+            --arch=${{ matrix.arch }} \
             --app-bundle-id=com.eybtech.desktop \
             --app-version="$VERSION" \
             --out=out \
             --overwrite
 
       - name: Zip the app
+        shell: bash
         run: |
           cd out
-          mv "EYB Desktop-darwin-x64" "EYB Desktop"
+          mv "EYB Desktop-${{ matrix.platform }}-${{ matrix.arch }}" "EYB Desktop"
           cp "$GITHUB_WORKSPACE/START-HERE-AR.txt" "EYB Desktop/"
-          zip -qry9 "$RUNNER_TEMP/EYB-Desktop-mac.zip" "EYB Desktop"
-          ls -la "$RUNNER_TEMP/EYB-Desktop-mac.zip"
+          zip -qry9 "$RUNNER_TEMP/${{ matrix.zip_name }}" "EYB Desktop"
+          ls -la "$RUNNER_TEMP/${{ matrix.zip_name }}"
 
       - name: Attach to release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ runner.temp }}/EYB-Desktop-mac.zip
+          files: ${{ runner.temp }}/${{ matrix.zip_name }}
           generate_release_notes: true
