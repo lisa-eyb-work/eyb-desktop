@@ -64,7 +64,7 @@ jobs:
             --extend-info="$GITHUB_WORKSPACE/build/Info.plist" \
             --out=out \
             --overwrite \
-            --ignore='/scenes/aswan/aswan-(day|sunset|night)-1512x982\.png$'
+            --ignore='aswan-(day|sunset|night)-1512x982\.png$'
 
       - name: Zip the app
         shell: bash
@@ -82,4 +82,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ runner.temp }}/${{ matrix.zip_name }}
-          generate_release_notes: true
+          body_path: docs/RELEASE-NOTES.md

@@ -173,7 +173,8 @@ const previews = ['aswan-day-1512x982.png', 'aswan-sunset-1512x982.png', 'aswan-
 const ignoreOf = (src) => (src.match(/--ignore='([^']+)'/) || [])[1];
 const macIgnore = ignoreOf(pkg.scripts['package:mac']);
 check('the packager drops the reference stills',
-  !!macIgnore && previews.every((f) => new RegExp(macIgnore).test('/scenes/aswan/' + f)), macIgnore || 'none');
+  !!macIgnore && previews.every((f) => new RegExp(macIgnore).test('/scenes/aswan/' + f)
+    && new RegExp(macIgnore).test('scenes/aswan/' + f)), macIgnore || 'none');
 check('the windows package drops them too', ignoreOf(pkg.scripts['package:win']) === macIgnore);
 check('the release build drops them too', ignoreOf(workflow) === macIgnore);
 check('the reference stills stay in the repo',
