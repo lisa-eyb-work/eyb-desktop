@@ -2,6 +2,11 @@
 
 const path = require('path');
 
+/* The menu bar icon, embedded so the item can never end up invisible because a
+   file was missing or unreadable (the app ships inside an asar archive, and
+   nativeImage.createFromPath cannot open a path inside one). 18x18 template PNG. */
+const EMBEDDED_TRAY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAArUlEQVR42mNgGGpAAYgToFiBXENAmt8D8X8ofg8VI9kl/3FgklzWgMeghgExKAGPQSSH034shuwnN+YKoJr3Q9lUAwJA7ICEBdAlCWkGueY8jjA7D3MtiLMeykG2rQAqjpwg50NjDYbnIyVaFA46hmkOIOBqFHkHNNsc0FJ6AZaYhEUCOLWfR+Zg0XwezYX7kTCyT3B6C1lzPxAb4PCWAVQe7sd+NNv6iQgbOAAA++5l475htq0AAAAASUVORK5CYII=';
+
 module.exports = {
   id: 'darwin',
   name: 'macOS',
@@ -57,9 +62,16 @@ module.exports = {
     ];
     for (const rep of reps) {
       try {
+        /* fs is asar-aware inside Electron, nativeImage.createFromPath is not,
+           which is why the icon used to come back empty in the packaged app. */
         const buffer = fs.readFileSync(rep.file);
         img.addRepresentation({ scaleFactor: rep.scaleFactor, width: rep.size, height: rep.size, buffer });
       } catch (e) { /* a missing 2x is not fatal */ }
+    }
+    if (img.isEmpty()) {
+      try {
+        img.addRepresentation({ scaleFactor: 1, width: 18, height: 18, buffer: Buffer.from(EMBEDDED_TRAY_PNG, 'base64') });
+      } catch (e) { /* nothing left to try */ }
     }
     if (img.isEmpty()) return img;
     img.setTemplateImage(true);
