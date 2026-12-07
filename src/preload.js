@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld('eyb', {
   openScenesFolder: () => ipcRenderer.invoke('eyb:open-scenes'),
 
   pointerOver: (over) => ipcRenderer.send('eyb:pointer-over', !!over),
+  /* The pointer is tracked once, by the layer that sits on top, and pushed to the
+     scenes: moving the mouse over the wallpaper must not need the scene window to
+     take clicks. */
+  pointer: (p) => ipcRenderer.send('eyb:pointer', p),
+  onPointer: (cb) => ipcRenderer.on('eyb:pointer-push', (_e, p) => cb(p)),
   saveLayout: (layout) => ipcRenderer.invoke('eyb:save-layout', layout),
   setLayoutMode: (on) => ipcRenderer.invoke('eyb:layout-mode', !!on),
   resetLayout: () => ipcRenderer.invoke('eyb:reset-layout'),

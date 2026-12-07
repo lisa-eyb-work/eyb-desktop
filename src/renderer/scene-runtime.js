@@ -18,6 +18,25 @@
     var current = null;
 
     var DEFAULT_SUN = { night: 0.35, across: 0.5, altitude: -6, azimuth: 180 };
+    /* Pointer in 0..1 across the display, or null until it first moves. The scene
+       decides what to do with it; nothing here assumes an effect. */
+    var pointer = null;
+    var pointerListeners = [];
+
+    if (root.eyb && root.eyb.onPointer) {
+      root.eyb.onPointer(function (p) {
+        if (!p) return;
+        pointer = {
+          x: Math.max(0, Math.min(1, p.x)),
+          y: Math.max(0, Math.min(1, p.y)),
+          down: !!p.down,
+          at: p.at || 0
+        };
+        for (var j = 0; j < pointerListeners.length; j++) {
+          try { pointerListeners[j](pointer); } catch (e) { /* a scene bug must not stop the rest */ }
+        }
+      });
+    }
 
     function sunOf(state) {
       if (state && state.sun) return state.sun;
@@ -51,7 +70,9 @@
         if (power.suspended) return 0;
         return fps;
       },
-      onUpdate: function (cb) { listeners.push(cb); if (current) cb(current); }
+      onUpdate: function (cb) { listeners.push(cb); if (current) cb(current); },
+      pointer: function () { return pointer; },
+      onPointer: function (cb) { pointerListeners.push(cb); if (pointer) cb(pointer); }
     };
   }
 
