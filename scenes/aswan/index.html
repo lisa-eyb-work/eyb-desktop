@@ -13,6 +13,7 @@
 </style>
 <script src="../../src/shared/sun.js"></script>
 <script src="../../src/renderer/eyb-fallback.js"></script>
+<script src="../../src/shared/scene-text.js"></script>
 <script src="../../src/renderer/pixel-kit.js"></script>
 <script src="../../src/renderer/scene-runtime.js"></script>
 </head>
@@ -21,7 +22,11 @@
 <script>
 "use strict";
 /* ============ editable settings ============ */
-const TAGLINE   = "EYBTECH.COM";   /* one short line drawn beside the logo */
+const TAGLINE   = "EYBTECH.COM";   /* the shipped hull line; the settings window can change it */
+/* The words on the art come from the settings window. These are only the shipped
+   fallbacks, used before the first state arrives. */
+let SAIL_TEXT = "EYB TECH";
+let SHIP_TEXT = TAGLINE;
 const LOGO_FILE = "logo.png";      /* drop a replacement with the same name */
 /* The sun no longer runs on a fixed cycle: NIGHT and SUN_X below come from the
    real sun at your location (window.eyb). FPS is the ceiling; the app lowers it
@@ -504,10 +509,35 @@ function drawShip(x, y, w, n, t){
       if(bayer(i,dy)/16 < 0.16*(1-dy/10)) px(x+2+i, y+2+dy, rgb(lerp(226,160,n), lerp(216,150,n), lerp(206,146,n)));
     }
   }
-  text3(TAGLINE, x+23, y-10, rgb(lerp(78,42,n), lerp(62,34,n), lerp(56,44,n)));
+  text3(SHIP_TEXT, x+23, y-10, rgb(lerp(78,42,n), lerp(62,34,n), lerp(56,44,n)));
 }
 
 /* ---------- felucca ---------- */
+/* The sail carries the words the user set, dyed into the cloth and clipped by the
+   sail's own edges, two lines of four characters at the art's 4 px pitch. */
+function drawSailText(tri){
+  const f = 0.45 + 0.20*NIGHT;
+  /* Six pixels above the logo spot: the sail is wider there, so four characters a
+     line clear its edges instead of being cut by them. */
+  const x0 = logoRect.x, y0 = logoRect.y - 6;
+  const lines = (typeof EYBSceneText !== 'undefined' && EYBSceneText)
+    ? EYBSceneText.sailLines(SAIL_TEXT)
+    : [String(SAIL_TEXT).slice(0, 4)];
+  for(let L=0; L<lines.length && L<2; L++){
+    const str = lines[L], ly = y0 + L*7;
+    const lx = x0 + Math.round((17 - w3(str))/2);
+    for(let i=0;i<str.length;i++){
+      const g = G3[str[i]] || G3[' '];
+      for(let r=0;r<5;r++){ const bits=g[r];
+        for(let k=0;k<3;k++) if(bits&(4>>k)){
+          const xx = lx+i*4+k, yy = ly+r;
+          if(inTri(xx, yy, tri[0], tri[1], tri[2])) dyePx(xx, yy, f);
+        }
+      }
+    }
+  }
+}
+
 function dyePx(x, y, f){
   x|=0; y|=0; if(x<0||y<0||x>=W||y>=H) return;
   const i = y*W+x, v = buf[i];
@@ -701,10 +731,13 @@ function render(t){
   drawFelucca(288 - drift*0.6, 150 + Math.sin(t*0.55+1.2)*0.6, 0.30, t);
   sailSeams = [];
   drawFelucca(228 + drift*0.8, 176 + Math.sin(t*0.5)*0.8, 0.70, t);
-  if(!logoCanvas && logoClip) drawLogo(logoClip);
+  /* Words on the sail replace the logo image; an empty sail text brings the image
+     back, so the mark is never simply gone. */
+  if(SAIL_TEXT){ if(logoClip) drawSailText(logoClip); }
+  else if(!logoCanvas && logoClip) drawLogo(logoClip);
   drawBirds(NIGHT, t);
   ctx.putImageData(img, 0, 0);
-  if(logoRect){
+  if(logoRect && !SAIL_TEXT){
     lg.style.left = (logoRect.x/W*100) + '%';
     lg.style.top  = (logoRect.y/H*100) + '%';
     lg.style.width  = (LOGO_W/W*100) + '%';
@@ -753,6 +786,8 @@ let fitted = null;
 
 const scene = EYBScene.start({ fps: FPS });
 scene.onUpdate(function (s) {
+  const words = s && s.sceneText;
+  if (words) { SAIL_TEXT = words.sail || ''; SHIP_TEXT = words.ship || TAGLINE; }
   const sun = (s && s.sun) || {};
   if (typeof sun.night === 'number') NIGHT = sun.night;
   const across = typeof sun.across === 'number' ? sun.across : 0.5;

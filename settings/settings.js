@@ -174,6 +174,54 @@
     }
   }
 
+  /* The words on the art: cleaned with the same rule the scene prints by, so the
+     counter and the preview can never promise something the sail cannot hold. */
+  function words() {
+    var t = get('sceneOptions.text') || {};
+    var rules = window.EYBSceneText;
+    return {
+      sail: rules ? rules.sail(t.sail) : String(t.sail || ''),
+      ship: rules ? rules.ship(t.ship) : String(t.ship || '')
+    };
+  }
+
+  function drawWords() {
+    var w = words();
+    var rules = window.EYBSceneText;
+    var limits = (rules && rules.LIMITS) || { sail: 8, ship: 17 };
+    var sailInput = $('[data-text="sail"]');
+    var shipInput = $('[data-text="ship"]');
+    if (sailInput) sailInput.value = w.sail;
+    if (shipInput) shipInput.value = w.ship;
+    if ($('#sail-count')) $('#sail-count').textContent = w.sail.length + ' / ' + limits.sail;
+    if ($('#ship-count')) $('#ship-count').textContent = w.ship.length + ' / ' + limits.ship;
+    previewWords(w);
+  }
+
+  /* The preview uses the scene's own 3x5 font, so it is the glyphs he will get. */
+  function previewWords(w) {
+    var font = window.EYBMicroFont;
+    if (!font) return;
+    var sail = $('#sail-preview');
+    if (sail) {
+      var c = sail.getContext('2d');
+      c.clearRect(0, 0, sail.width, sail.height);
+      var lines = window.EYBSceneText ? window.EYBSceneText.sailLines(w.sail) : [w.sail];
+      var scale = 4;
+      for (var i = 0; i < lines.length; i++) {
+        var width = font.width(lines[i]) * scale;
+        font.draw(c, lines[i], Math.round((sail.width - width) / 2), 8 + i * 7 * scale, scale, '#f0e6d2');
+      }
+    }
+    var ship = $('#ship-preview');
+    if (ship) {
+      var s2 = ship.getContext('2d');
+      s2.clearRect(0, 0, ship.width, ship.height);
+      var width2 = font.width(w.ship) * 3;
+      font.draw(s2, w.ship, Math.max(2, Math.round((ship.width - width2) / 2)), 6, 3, '#cfd3f5');
+    }
+  }
+
   function draw() {
     if (!cfg) return;
     var v = cfg.version || (window.__version || '');
@@ -186,6 +234,7 @@
     drawThumbs();
     drawWidgets();
     drawControls();
+    drawWords();
   }
 
   /* ---------- wiring ---------- */
@@ -230,6 +279,14 @@
     if (name === 'close') { if (api.close) api.close(); return; }
     if (name === 'menubar') { if (api.openSystem) api.openSystem('menubar'); return; }
     if (name === 'website') { if (api.openWebsite) api.openWebsite(); return; }
+    if (name === 'reset-sail' || name === 'reset-ship') {
+      var which = name === 'reset-sail' ? 'sail' : 'ship';
+      var d = (window.EYBSceneText && window.EYBSceneText.DEFAULT_TEXT) || { sail: 'EYB TECH', ship: 'EYBTECH.COM' };
+      var patch = { sceneOptions: { text: {} } };
+      patch.sceneOptions.text[which] = d[which];
+      push(patch);
+      return;
+    }
     if (name === 'layout') { if (api.editLayout) api.editLayout(); return; }
     if (name === 'reset-layout') { if (api.resetLayout) Promise.resolve(api.resetLayout()).then(draw); return; }
     if (name === 'scenes-folder') { if (api.openScenesFolder) api.openScenesFolder(); return; }
@@ -313,6 +370,23 @@
   document.addEventListener('input', function (e) {
     var t = e.target;
     if (t.tagName === 'INPUT' && t.type === 'range') onRange(t, false);
+    if (t.tagName === 'INPUT' && t.hasAttribute('data-text')) {
+      /* Live: clean as he types so the counter and the preview stay honest, and
+         write on every keystroke so the wallpaper changes with the window. */
+      var which = t.getAttribute('data-text');
+      var rules = window.EYBSceneText;
+      var cleaned = rules ? (which === 'sail' ? rules.sail(t.value) : rules.ship(t.value)) : t.value;
+      if (cleaned !== t.value) t.value = cleaned;
+      var limits = (rules && rules.LIMITS) || { sail: 8, ship: 17 };
+      var counter = $('#' + which + '-count');
+      if (counter) counter.textContent = cleaned.length + ' / ' + limits[which];
+      var preview = { sail: cleaned, ship: cleaned };
+      var current = words();
+      previewWords(which === 'sail' ? { sail: cleaned, ship: current.ship } : { sail: current.sail, ship: cleaned });
+      var patch2 = { sceneOptions: { text: {} } };
+      patch2.sceneOptions.text[which] = cleaned;
+      push(patch2);
+    }
   });
 
   document.addEventListener('keydown', function (e) {

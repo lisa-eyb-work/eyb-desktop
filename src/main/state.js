@@ -8,6 +8,7 @@ const power = require('./power');
 const weather = require('./weather');
 const scenes = require('./scenes');
 const cities = require('../shared/cities');
+const sceneText = require('../shared/scene-text');
 
 const VERSION = require('../../package.json').version;
 
@@ -46,6 +47,7 @@ function build() {
     timezone: localZone(),
     scene: scene ? { id: scene.id, name: scene.name, followSun: scene.followSun } : null,
     clock: { format: (cfg.clock && cfg.clock.format) || '24h' },
+    sceneText: sceneText.resolve(cfg.sceneOptions && cfg.sceneOptions.text),
     location: loc,
     power: power.snapshot(),
     performance: { fps: power.frameRate(cfg) },

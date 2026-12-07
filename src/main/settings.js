@@ -10,6 +10,11 @@ const DEFAULTS = {
   clock: { format: '24h' },
   sceneOptions: {
     followSun: true,
+    /* The words printed on the art: the felucca's sail and the cruise ship's hull.
+       Latin capitals and digits only, cut to what the printed surface holds. */
+    text: { sail: 'EYB TECH', ship: 'EYBTECH.COM' },
+    /* Off by default: clicks belong to the desktop unless this is on. */
+    interactive: false,
     /* Used only when the sun cannot be computed (no location at all). */
     fallbackNight: 0.35
   },

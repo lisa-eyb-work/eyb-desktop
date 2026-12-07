@@ -109,6 +109,15 @@ input[type=range].dim::-webkit-slider-thumb { background: #4a5090; }
 }
 .foot .btns { display: flex; gap: 8px; }
 .rule { height: 1px; background: #232a5e; margin: 10px 0; }
+.txt {
+  font: inherit; font-size: 10px; letter-spacing: 1px; width: 100%; padding: 5px 6px;
+  color: #cfd3f5; background: #12173c; border: 1px solid #3a3f7a; border-radius: 2px;
+}
+.txt:focus { outline: 1px solid #35d6b8; }
+.preview {
+  display: block; width: 100%; height: auto; margin: 6px 0 10px;
+  background: #0a0d28; border: 1px solid #1d2450; border-radius: 2px; image-rendering: pixelated;
+}
 .link {
   font: inherit; font-size: 9px; letter-spacing: 1px; color: #35d6b8; background: none;
   border: 0; padding: 0; cursor: pointer;

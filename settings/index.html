@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <title>EYB Desktop Settings</title>
 <link rel="stylesheet" href="settings.css">
+<script src="../src/shared/scene-text.js"></script>
+<script src="../src/shared/microfont.js"></script>
 </head>
 <body>
 <div id="win">
@@ -40,6 +42,32 @@
         <div class="note">The strip above the scene is macOS's own layer, not part of the app. Hiding the
           menu bar makes the scene run edge to edge; this button opens the System Setting, it does not
           change it for you.</div>
+      </div>
+
+      <!-- SCENE TEXT -->
+      <div class="card">
+        <h3>SCENE TEXT</h3>
+        <div class="row stack">
+          <span class="lbl">SAIL TEXT</span>
+          <input class="txt" type="text" data-text="sail" maxlength="8" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="row">
+          <span class="hint" id="sail-count">0 / 8</span>
+          <button class="btn" data-action="reset-sail">DEFAULT</button>
+        </div>
+        <canvas class="preview" id="sail-preview" width="140" height="66"></canvas>
+        <div class="row stack">
+          <span class="lbl">SHIP TEXT</span>
+          <input class="txt" type="text" data-text="ship" maxlength="15" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="row">
+          <span class="hint" id="ship-count">0 / 15</span>
+          <button class="btn" data-action="reset-ship">DEFAULT</button>
+        </div>
+        <canvas class="preview" id="ship-preview" width="220" height="26"></canvas>
+        <div class="note">Latin capitals, digits and . - / &amp; only; anything else is dropped, never drawn as a box.
+          The sail holds four characters a line on two lines, the hull fifteen on one. The words fit the printed
+          surface, so the art never reflows.</div>
       </div>
 
       <!-- WIDGETS -->
