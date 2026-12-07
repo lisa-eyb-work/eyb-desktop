@@ -58,7 +58,15 @@
     return '<div class="card">' + head + big + meter + sub + '</div>';
   }
 
-  function fmtTime(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  /* The clock format is a setting: 24h or 12h, for every place a time is shown. */
+  function clockFormat() {
+    var c = state && state.clock && state.clock.format;
+    return c === '12h' ? '12h' : '24h';
+  }
+  function fmtTime(d) {
+    if (typeof EYBClock !== 'undefined' && EYBClock && EYBClock.format) return EYBClock.format(d, clockFormat());
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
   function fmtDuration(ms) {
     var s = Math.max(0, Math.round(ms / 1000));
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;

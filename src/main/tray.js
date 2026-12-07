@@ -4,6 +4,7 @@ const { Tray, Menu, nativeImage, shell, app } = require('electron');
 const path = require('path');
 const platform = require('../platform');
 const settings = require('./settings');
+const clock = require('../shared/clock');
 const scenes = require('./scenes');
 const catalog = require('../../widgets/catalog.json');
 const updater = require('./updater');
@@ -11,6 +12,23 @@ const ui = require('./ui-state');
 
 let tray = null;
 let trayEmpty = false;
+let titleTimer = null;
+
+/* With no icon to draw, the item is a text title, and a clock is the most useful
+   thing a text title can be. It follows the same 24h/12h setting as the widgets. */
+function titleText() {
+  const cfg = settings.get();
+  return clock.format(new Date(), (cfg.clock && cfg.clock.format) || '24h');
+}
+
+function startTitleClock() {
+  if (titleTimer) return;
+  titleTimer = setInterval(() => {
+    if (!tray || !trayEmpty) return;
+    try { tray.setTitle(titleText()); } catch (e) { /* tray gone */ }
+  }, 20000);
+  if (titleTimer.unref) titleTimer.unref();
+}
 
 function loginItemOn() {
   try { return !!app.getLoginItemSettings().openAtLogin; } catch (e) { return false; }
@@ -65,6 +83,8 @@ function build(onChange) {
   updateItems.push({ label: 'Release notes', click: () => shell.openExternal(up.releaseUrl) });
 
   const template = [
+    { label: 'Settings…', click: () => onChange('settings') },
+    { type: 'separator' },
     { label: 'EYB Desktop ' + app.getVersion(), enabled: false },
     { label: up.status === 'available' ? 'Update available: ' + up.latest : 'Updates', submenu: updateItems },
     { type: 'separator' },
@@ -93,7 +113,7 @@ function build(onChange) {
     tray.setToolTip('EYB Desktop');
     /* If the image could not be loaded, the item still has to be findable and
        clickable: a text title is better than an invisible status item. */
-    if (trayEmpty) tray.setTitle('EYB');
+    if (trayEmpty) { tray.setTitle(titleText()); startTitleClock(); }
     tray.setIgnoreDoubleClickEvents(true);
     tray.__eybEmpty = trayEmpty;
   }

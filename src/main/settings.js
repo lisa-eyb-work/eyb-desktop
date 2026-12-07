@@ -5,6 +5,9 @@ const path = require('path');
 
 const DEFAULTS = {
   scene: 'aswan',
+  /* Clock format for the clock widget, the prayer card and the menu bar text
+     icon: "24h" or "12h". */
+  clock: { format: '24h' },
   sceneOptions: {
     followSun: true,
     /* Used only when the sun cannot be computed (no location at all). */
@@ -21,7 +24,10 @@ const DEFAULTS = {
      so a screenshot shows the scene even where macOS hides the live layer.
      `saved` is the picture that was there before, so switching off can restore it. */
   desktopPicture: {
-    on: false,
+    on: true,
+    /* Whether the user has touched the switch. Written before the settings window
+       existed, so a file without it is taken as "never chose" and migrated once. */
+    chosen: true,
     saved: null
   },
   widgets: {
@@ -34,7 +40,7 @@ const DEFAULTS = {
       cpu: {},
       ram: {},
       disk: {},
-      prayer: { method: 'egyptian', madhab: 'shafi', labelLang: 'en' },
+      prayer: { city: 'auto', method: 'egyptian', madhab: 'shafi', labelLang: 'en' },
       hijri: { labelLang: 'en' },
       weather: { units: 'metric', labelLang: 'en' }
     }
@@ -91,6 +97,13 @@ function init(userDataPath) {
     } catch (e2) { /* read-only home: run on defaults */ }
   }
   current = merge(DEFAULTS, onDisk);
+  /* 1.4.0 made the scene as desktop picture the default and put the switch in the
+     settings window. A settings.json from before has no record of a choice, so it
+     is moved to the new default once; the switch marks `chosen` from then on. */
+  if (!onDisk.desktopPicture || onDisk.desktopPicture.chosen !== true) {
+    current.desktopPicture = merge(current.desktopPicture, { on: true, chosen: true });
+    try { fs.writeFileSync(file, JSON.stringify(current, null, 2) + '\n'); } catch (e2) { /* read-only home */ }
+  }
   return current;
 }
 
@@ -113,4 +126,37 @@ function toggleWidget(id, on) {
   return set({ widgets: { enabled: list } });
 }
 
-module.exports = { DEFAULTS, init, get, set, filePath, toggleWidget, merge };
+/* Only keys that exist in the defaults survive, with the same kind of value, so a
+   page can never invent a setting or turn a number into a string. */
+function sanitize(patch, base) {
+  const out = {};
+  const shape = base || DEFAULTS;
+  if (!isPlainObject(patch)) return out;
+  for (const key of Object.keys(patch)) {
+    if (!(key in shape)) continue;
+    const want = shape[key];
+    const got = patch[key];
+    if (isPlainObject(want)) {
+      /* widget layout is a free-form map of id -> rect */
+      if (key === 'layout' && isPlainObject(got)) { out.layout = got; continue; }
+      const sub = sanitize(got, want);
+      if (Object.keys(sub).length) out[key] = sub;
+    } else if (Array.isArray(want)) {
+      if (Array.isArray(got)) out[key] = got.slice();
+    } else if (want === null) {
+      if (got === null || typeof got === 'number' || typeof got === 'string') out[key] = got;
+    } else if (typeof want === typeof got) {
+      out[key] = got;
+    }
+  }
+  return out;
+}
+
+/* Back to the shipped defaults, as a real file rather than a merge. */
+function reset() {
+  current = merge(DEFAULTS, {});
+  try { fs.writeFileSync(file, JSON.stringify(current, null, 2) + '\n'); } catch (e) { /* ignore */ }
+  return current;
+}
+
+module.exports = { DEFAULTS, init, get, set, reset, sanitize, filePath, toggleWidget, merge };
