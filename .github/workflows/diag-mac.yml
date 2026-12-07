@@ -21,6 +21,9 @@ jobs:
       - name: Probe the menu bar strip and the scene/widget order
         run: |
           npx electron scripts/diag-menu.js /tmp/diag 2>&1 | tee -a /tmp/diag/log.txt
+      - name: Run the real pages and capture the two screenshots
+        run: |
+          npx electron scripts/diag-app.js /tmp/diag 2>&1 | tee -a /tmp/diag/log.txt
       - name: Package the app, then probe the icon inside app.asar
         run: |
           npx electron-packager . "EYB Desktop" --platform=darwin --arch=x64 \
