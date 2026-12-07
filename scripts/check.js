@@ -141,6 +141,18 @@ console.log('pages');
   }
 }
 
+/* The scene physics has its own deterministic test; run it here so a broken
+   integrator fails the same self-test as everything else. */
+{
+  const { spawnSync } = require('child_process');
+  const run = spawnSync(process.execPath, [path.join(__dirname, 'test-sandbox.js')], { encoding: 'utf8' });
+  const lines = String(run.stdout || '').trim().split('\n');
+  for (const line of lines) {
+    if (/^\s+(ok|FAIL)/.test(line)) console.log(line.replace(/^\s+/, '  '));
+  }
+  ok('scene physics (sandbox) passes', run.status === 0, run.stderr || run.stdout);
+}
+
 console.log('');
 if (failures) {
   console.log(failures + ' check(s) failed');
