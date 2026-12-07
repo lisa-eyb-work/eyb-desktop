@@ -11,7 +11,7 @@ azimuth, not a loop on a timer. The water is a slow swell with eased motion, not
 constant scroll: glints gather speed and settle, and nothing re-randomises from
 frame to frame.
 
-Version 1.3.3. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Version 1.3.4. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
 Project page: https://lisa-eyb-work.github.io/eyb-desktop/
 
 ## Install
@@ -90,7 +90,15 @@ shows the system wallpaper instead of the scene. Measured on macOS 15.6, a plain
 `screencapture` does include a desktop-level window, so this depends on how the
 capture is taken and on the macOS version.
 
-The reliable answer is **Menu bar -> Use scene as desktop picture**: the app renders
+**The menu bar strip is a separate layer.** macOS composites the menu bar above
+every window at the desktop level, so a scene window cannot paint behind it, at any
+frame or window level; that strip shows the system wallpaper. Two ways to get the
+scene up there: turn on **Use scene as desktop picture** below (the strip then shows
+the still frame), or set the menu bar to hide itself (System Settings -> Control
+Center -> Automatically hide and show the menu bar), and the live scene runs edge to
+edge with no strip to fill.
+
+The reliable answer for screenshots is **Menu bar -> Use scene as desktop picture**: the app renders
 the current frame of the scene, saves it as `scene-frame.png` in its application
 support folder and asks macOS to use it as the desktop picture for every display.
 A screenshot then shows the scene whatever the live layer is doing. It is a still
