@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const sun = require('../src/shared/sun');
 const prayer = require('../src/shared/prayer');
 const hijri = require('../src/shared/hijri');
+const version = require('../src/shared/version');
 
 let failures = 0;
 function ok(name, condition, detail) {
@@ -69,6 +70,16 @@ console.log('prayer times');
   ok('hanafi asr is later than shafi asr', hanafi.asr > p.asr);
   const nxt = prayer.next(p, new Date('2026-12-07T13:00:00Z'));
   ok('next prayer after 15:00 local is maghrib', nxt && nxt.name === 'maghrib', nxt && nxt.name);
+}
+
+console.log('version compare');
+{
+  ok('1.10.0 beats 1.9.0', version.isNewer('1.10.0', '1.9.0'));
+  ok('v1.2.0 equals 1.2.0', version.compareVersions('v1.2.0', '1.2.0') === 0);
+  ok('same version is not newer', !version.isNewer('1.2.0', '1.2.0'));
+  ok('older is not newer', !version.isNewer('1.1.9', '1.2.0'));
+  ok('patch bump is newer', version.isNewer('v1.2.1', '1.2.0'));
+  ok('missing parts count as zero', version.compareVersions('1.2', '1.2.0') === 0);
 }
 
 console.log('hijri date');

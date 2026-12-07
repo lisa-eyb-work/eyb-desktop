@@ -4,6 +4,7 @@ const { app, shell, Notification } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { compareVersions, isNewer } = require('../shared/version');
 
 /* Update check, deliberately small and dependency-free.
 
@@ -40,17 +41,6 @@ function set(patch) {
   try { onchange(state); } catch (e) { /* tray rebuild failed; not fatal */ }
 }
 
-/* "1.10.0" is newer than "1.9.0", which a string compare gets wrong. */
-function compareVersions(a, b) {
-  const pa = String(a || '').replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
-  const pb = String(b || '').replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const x = pa[i] || 0, y = pb[i] || 0;
-    if (x !== y) return x - y;
-  }
-  return 0;
-}
-
 function getJSON(url) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
@@ -83,7 +73,7 @@ async function check(quiet) {
     const release = await getJSON(API);
     const tag = release.tag_name || release.name || '';
     const asset = (release.assets || []).find((a) => /mac.*\.zip$/i.test(a.name)) || (release.assets || [])[0] || null;
-    const newer = compareVersions(tag, app.getVersion()) > 0;
+    const newer = isNewer(tag, app.getVersion());
     set({
       current: app.getVersion(),
       latest: tag,
@@ -123,7 +113,7 @@ function download() {
       timeout: 30000
     }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        https.get(res.headers.location, { headers: { 'user-agent': 'EYB-Desktop/' + app.getVersion() } }, handle(res));
+        https.get(res.headers.location, { headers: { 'user-agent': 'EYB-Desktop/' + app.getVersion() } }, handle);
         return;
       }
       handle(res);
@@ -188,4 +178,4 @@ function init(opts) {
 
 function stop() { if (timer) clearInterval(timer); }
 
-module.exports = { init, stop, check, download, status, compareVersions, RELEASES_PAGE };
+module.exports = { init, stop, check, download, status, RELEASES_PAGE };
