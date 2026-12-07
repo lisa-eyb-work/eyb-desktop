@@ -48,9 +48,25 @@ let lastInteractive = null;
 function setInteractive(cfg) {
   const on = !!(cfg && cfg.sceneOptions && cfg.sceneOptions.interactive);
   lastInteractive = on;
+
+  /* The scene windows sit at the macOS desktop level, behind the desktop icons: a
+     click aimed at them lands on the Finder desktop instead (measured on a Mac).
+     So the layer that takes the click is the widget layer, which already covers
+     the display and already reports the pointer. With the interactive scene on it
+     stops ignoring the mouse and moves one level up, above the desktop icons and
+     still below normal windows; with it off it goes back to ignoring clicks. */
+  if (widgetWindow && !widgetWindow.isDestroyed()) {
+    try { widgetWindow.setAlwaysOnTop(on, 'desktopIcon'); } catch (e) { /* not fatal */ }
+    try {
+      if (on) widgetWindow.setIgnoreMouseEvents(false);
+      else widgetWindow.setIgnoreMouseEvents(true, { forward: true });
+    } catch (e) { /* not fatal */ }
+  }
+
+  /* The scenes themselves never take a click; they read the pointer state. */
   for (const w of sceneWindows) {
     if (!w || w.isDestroyed()) continue;
-    try { w.setIgnoreMouseEvents(!on, { forward: true }); } catch (e) { /* not fatal */ }
+    try { w.setIgnoreMouseEvents(true, { forward: true }); } catch (e) { /* not fatal */ }
   }
   return on;
 }

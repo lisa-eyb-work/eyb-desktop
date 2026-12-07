@@ -1,13 +1,13 @@
 'use strict';
 
-/* Does a real click on the screen reach a desktop-level scene window?
+/* Where does a click on the desktop actually go?
 
-   The scene window is built exactly the way the app builds it, with the same
-   platform.windowOptions, and a click is sent at its centre with AppleScript. The
-   page counts pointerdown. With the interactive scene off the window ignores the
-   mouse and the count must stay at zero; with it on the count must go up. That is
-   the difference the settings switch is supposed to make, measured from outside
-   the app.
+   Three trials, each a real AppleScript click at the centre of a full-screen
+   window built exactly the way the app builds it:
+     1. the scene window (macOS desktop level, ignoring the mouse off)
+     2. the widget layer while the interactive scene is off
+     3. the widget layer while it is on: above the desktop icons, not ignoring
+   The page counts pointerdown, so the number is the click that arrived.
 
      npx electron scripts/diag-click.js /tmp/out */
 
@@ -22,6 +22,7 @@ const PAGE = 'data:text/html,' + encodeURIComponent(
   '<body style="background:#101430;margin:0">' +
   '<script>window.__down=0;window.__move=0;' +
   'addEventListener("pointerdown",function(){window.__down++;});' +
+  'addEventListener("mousedown",function(){window.__down++;});' +
   'addEventListener("pointermove",function(){window.__move++;});</script></body>'
 );
 
@@ -38,34 +39,50 @@ function osa(script) {
 app.dock.hide();
 app.on('window-all-closed', () => {});
 
-app.whenReady().then(async () => {
-  const d = screen.getPrimaryDisplay();
-  const win = new BrowserWindow(Object.assign({}, platform.windowOptions(d, 'scene'), {
+async function makeWindow(kind, d) {
+  const win = new BrowserWindow(Object.assign({}, platform.windowOptions(d, kind), {
     webPreferences: { nodeIntegration: true, contextIsolation: false, backgroundThrottling: false }
   }));
-  platform.attach(win, 'scene');
+  platform.attach(win, kind);
   await win.loadURL(PAGE);
   win.showInactive();
-  await wait(1500);
+  return win;
+}
 
-  const b = win.getBounds();
+app.whenReady().then(async () => {
+  const d = screen.getPrimaryDisplay();
+  const scene = await makeWindow('scene', d);
+  const widgets = await makeWindow('widgets', d);
+  await wait(1200);
+
+  const b = d.bounds;
   const cx = Math.round(b.x + b.width / 2);
   const cy = Math.round(b.y + b.height / 2);
-  const result = { electron: process.versions.electron, bounds: b, clickAt: { x: cx, y: cy } };
+  const result = { electron: process.versions.electron, screen: b, clickAt: { x: cx, y: cy } };
 
-  async function trial(interactive) {
-    win.setIgnoreMouseEvents(!interactive, { forward: true });
+  async function trial(name, win, setup) {
     await win.webContents.executeJavaScript('window.__down = 0; window.__move = 0; true;');
+    setup();
     await wait(400);
     const said = osa('tell application "System Events" to click at {' + cx + ', ' + cy + '}');
-    await wait(800);
+    await wait(700);
     const down = await win.webContents.executeJavaScript('window.__down');
     const move = await win.webContents.executeJavaScript('window.__move');
-    return { interactive: interactive, osascript: said || 'ok', pointerdowns: down, pointermoves: move };
+    result[name] = { osascript: said || 'ok', pointerdowns: down, pointermoves: move };
   }
 
-  result.interactiveOff = await trial(false);
-  result.interactiveOn = await trial(true);
+  await trial('sceneWindowDesktopLevel', scene, () => {
+    scene.setIgnoreMouseEvents(false);
+  });
+  await trial('widgetLayerInteractiveOff', widgets, () => {
+    widgets.setAlwaysOnTop(false);
+    widgets.setIgnoreMouseEvents(true, { forward: true });
+  });
+  await trial('widgetLayerInteractiveOn', widgets, () => {
+    widgets.setAlwaysOnTop(true, 'desktopIcon');
+    widgets.setIgnoreMouseEvents(false);
+  });
+
   result.frontmost = osa('tell application "System Events" to get name of first application process whose frontmost is true');
 
   try { fs.writeFileSync(path.join(OUT, 'click.json'), JSON.stringify(result, null, 2)); } catch (e) { /* out dir missing */ }
