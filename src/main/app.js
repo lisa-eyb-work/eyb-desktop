@@ -148,6 +148,15 @@ function registerIpc() {
   });
   ipcMain.handle('eyb:reload', () => { rebuild(); return true; });
   ipcMain.handle('eyb:open-scenes', () => shell.openPath(scenes.dir()));
+  /* Pointer position from the widget layer, forwarded to the scenes. Sent at the
+     page's own pace (throttled there), never polled. */
+  ipcMain.on('eyb:pointer', (_e, p) => {
+    const payload = { x: Number(p && p.x) || 0, y: Number(p && p.y) || 0, down: !!(p && p.down), at: Date.now() };
+    for (const win of windows.all()) {
+      if (!win || win.isDestroyed() || win === windows.widgetWindow()) continue;
+      try { win.webContents.send('eyb:pointer-push', payload); } catch (e) { /* window closing */ }
+    }
+  });
   ipcMain.on('eyb:pointer-over', (_e, over) => {
     const win = windows.widgetWindow();
     if (!win || win.isDestroyed() || ui.layoutMode) return;
