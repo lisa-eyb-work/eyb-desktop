@@ -1,0 +1,48 @@
+name: build-mac
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # macos-13 and macos-14 runner images are retired; macos-15-intel is the
+    # current standard x64 (Intel) macOS runner.
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Package the app (Intel x64)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="1.0.0"; fi
+          npx electron-packager . "EYB Desktop" \
+            --platform=darwin --arch=x64 \
+            --app-bundle-id=com.eybtech.desktop \
+            --app-version="$VERSION" \
+            --overwrite
+
+      - name: Zip the app
+        run: |
+          cd out
+          mv "EYB Desktop-darwin-x64" "EYB Desktop"
+          cp "$GITHUB_WORKSPACE/START-HERE-AR.txt" "EYB Desktop/"
+          zip -qry9 "$RUNNER_TEMP/EYB-Desktop-mac.zip" "EYB Desktop"
+          ls -la "$RUNNER_TEMP/EYB-Desktop-mac.zip"
+
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ runner.temp }}/EYB-Desktop-mac.zip
+          generate_release_notes: true

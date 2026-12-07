@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Silkscreen'; src: url('../assets/Silkscreen-Regular.ttf'); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+body { font-family: 'Silkscreen', ui-monospace, Menlo, monospace; -webkit-font-smoothing: none; }
+#stack { position: fixed; top: 18px; right: 18px; display: flex; flex-direction: column; gap: 12px; width: 210px; }
+.card {
+  background: #0b0e2e;
+  border: 1px solid #3a3f7a;
+  border-radius: 6px;
+  padding: 8px 10px 10px;
+  color: #cfd3f5;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.35);
+}
+.head { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: 1px; color: #8f96d6; }
+.big { font-size: 26px; line-height: 1.05; margin-top: 4px; color: #ffffff; letter-spacing: 1px; }
+.big small { font-size: 14px; color: #9aa1e0; }
+.meter { display: flex; gap: 2px; margin-top: 7px; }
+.meter i { width: 9px; height: 7px; background: #232a5e; display: block; }
+.meter i.on { background: #35d6b8; }
+.meter i.warn { background: #f0a94a; }
+.sub { font-size: 10px; color: #7f86c4; letter-spacing: 1px; margin-top: 6px; }
+</style></head>
+<body>
+<div id="stack">
+  <div class="card">
+    <div class="head"><span>CLOCK</span><span id="dow">—</span></div>
+    <div class="big" id="clock">--:--</div>
+    <div class="sub" id="date">—</div>
+  </div>
+  <div class="card">
+    <div class="head"><span>CPU</span><span id="cores">—</span></div>
+    <div class="big"><span id="cpu">--</span><small>%</small></div>
+    <div class="meter" id="cpuBar"></div>
+  </div>
+  <div class="card">
+    <div class="head"><span>RAM</span><span id="ramAbs">—</span></div>
+    <div class="big"><span id="ram">--</span><small>%</small></div>
+    <div class="meter" id="ramBar"></div>
+  </div>
+  <div class="card">
+    <div class="head"><span>DISK</span><span id="diskAbs">—</span></div>
+    <div class="big"><span id="disk">--</span><small>%</small></div>
+    <div class="meter" id="diskBar"></div>
+  </div>
+</div>
+<script>
+const SEG = 14;
+function bars(el) { el.innerHTML = ''; for (let i = 0; i < SEG; i++) el.appendChild(document.createElement('i')); }
+['cpuBar','ramBar','diskBar'].forEach(id => bars(document.getElementById(id)));
+function paint(id, pct) {
+  const segs = document.getElementById(id).children;
+  const on = Math.round((pct/100) * SEG);
+  for (let i = 0; i < SEG; i++) {
+    segs[i].className = i < on ? (pct >= 85 ? 'warn' : 'on') : '';
+  }
+}
+function gb(b) { return (b / 1073741824).toFixed(0); }
+function tick() {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mm = String(d.getMinutes()).padStart(2,'0');
+  document.getElementById('clock').textContent = hh + ':' + mm;
+  document.getElementById('dow').textContent = ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()];
+  document.getElementById('date').textContent = String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+}
+tick(); setInterval(tick, 1000);
+if (window.eyb) {
+  window.eyb.onStats((s) => {
+    document.getElementById('cpu').textContent = s.cpu;
+    document.getElementById('cores').textContent = s.cores + ' CORES';
+    paint('cpuBar', s.cpu);
+    const rp = Math.round((s.memUsed / s.memTotal) * 100);
+    document.getElementById('ram').textContent = rp;
+    document.getElementById('ramAbs').textContent = gb(s.memUsed) + '/' + gb(s.memTotal) + 'G';
+    paint('ramBar', rp);
+    const dp = s.diskTotal ? Math.round((s.diskUsed / s.diskTotal) * 100) : 0;
+    document.getElementById('disk').textContent = dp;
+    document.getElementById('diskAbs').textContent = gb(s.diskUsed) + '/' + gb(s.diskTotal) + 'G';
+    paint('diskBar', dp);
+  });
+}
+</script>
+</body></html>
