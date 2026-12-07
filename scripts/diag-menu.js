@@ -65,6 +65,9 @@ function makeWindow(opts, colour) {
 }
 
 app.dock.hide();
+/* destroying one probe window must not end the run: Electron quits when the last
+   window closes unless something says otherwise. */
+app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const d = screen.getPrimaryDisplay();
   const B = d.bounds;

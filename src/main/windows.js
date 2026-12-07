@@ -26,6 +26,15 @@ function create(display, kind, file) {
   return win;
 }
 
+/* A new scene window is ordered in front of everything at its level, including the
+   widget layer, so the cards vanish behind it and never come back. Every rebuild
+   therefore ends by putting the widget layer back on top of the scene. */
+function raiseWidgets() {
+  if (!widgetWindow || widgetWindow.isDestroyed()) return;
+  try { widgetWindow.moveTop(); } catch (e) { /* not fatal */ }
+  try { widgetWindow.showInactive(); } catch (e) { /* not fatal */ }
+}
+
 /* One scene window per display, plus a single widget layer on the primary display. */
 function buildAll(scene) {
   for (const w of sceneWindows) {
@@ -41,6 +50,7 @@ function buildAll(scene) {
   if (!widgetWindow || widgetWindow.isDestroyed()) {
     widgetWindow = create(screen.getPrimaryDisplay(), 'widgets', path.join(appPath, 'widgets', 'widgets.html'));
   }
+  raiseWidgets();
 }
 
 function all() {
@@ -59,4 +69,4 @@ function sceneWindow() {
   return sceneWindows.find((w) => w && !w.isDestroyed()) || null;
 }
 
-module.exports = { init, buildAll, all, send, widgetWindow: () => widgetWindow, sceneWindow };
+module.exports = { init, buildAll, all, send, raiseWidgets, widgetWindow: () => widgetWindow, sceneWindow };
