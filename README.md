@@ -7,9 +7,11 @@ Plash, no Übersicht, no second app.
 
 The scene follows the **real sun** at your location: the sky, the sun's place in
 the frame and the light on the water are driven by the actual solar altitude and
-azimuth, not a loop on a timer.
+azimuth, not a loop on a timer. The water is a slow swell with eased motion, not a
+constant scroll: glints gather speed and settle, and nothing re-randomises from
+frame to frame.
 
-Version 1.3.0. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Version 1.3.1. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
 Project page: https://lisa-eyb-work.github.io/eyb-desktop/
 
 ## Install
@@ -19,6 +21,13 @@ unzip it and open `EYB Desktop.app`. The build is unsigned, so the first launch
 needs right-click -> Open (or System Settings -> Privacy & Security -> Open Anyway).
 
 Quit from the menu bar (the sun icon) -> **Quit EYB Desktop**.
+
+**It is a background app.** No Dock icon, no Cmd+Tab entry, no app menu: the only
+thing it puts on screen is its menu bar item, next to the clock. That is
+`LSUIElement` in the app's `Info.plist`, not a trick applied at runtime, so macOS
+treats it as an accessory app from the moment it launches. Menu bar -> **Launch at
+login** makes it start with the session (the checkmark shows the real login-item
+state, so it also tells you if macOS has it switched on from a previous version).
 
 ## What's in it
 
