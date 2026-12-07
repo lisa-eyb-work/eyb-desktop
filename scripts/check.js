@@ -153,6 +153,26 @@ console.log('pages');
   ok('scene physics (sandbox) passes', run.status === 0, run.stderr || run.stdout);
 }
 
+/* The settings window's own checks: values, clock format, cities, and that every
+   setting has a control or is written down as internal. */
+{
+  const { spawnSync } = require('child_process');
+  const run = spawnSync(process.execPath, [path.join(__dirname, 'test-settings.js')], { encoding: 'utf8' });
+  ok('settings window (test-settings) passes', run.status === 0, run.stderr || run.stdout);
+  console.log('  ' + String(run.stdout || '').trim());
+}
+
+/* The settings window has to ship: the page, its script and its stylesheet. */
+{
+  for (const f of ['settings/index.html', 'settings/settings.js', 'settings/settings.css']) {
+    ok(f + ' exists', fs.existsSync(path.join(ROOT, f)));
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'settings', 'index.html'), 'utf8');
+  ok('settings page loads its script', /<script src="settings\.js"><\/script>/.test(html));
+  const main = fs.readFileSync(path.join(ROOT, 'src', 'main', 'app.js'), 'utf8');
+  ok('settings window is wired to a menu item', /eyb:open-settings/.test(main) && /'settings'/.test(main));
+}
+
 console.log('');
 if (failures) {
   console.log(failures + ' check(s) failed');

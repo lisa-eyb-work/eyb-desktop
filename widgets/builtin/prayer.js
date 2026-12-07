@@ -16,7 +16,7 @@
       var ar = api.options.labelLang === 'ar';
       el.classList.toggle('ar', ar);
       var p = api.prayers();
-      var place = (api.location() && api.location().label) || '--';
+      var place = (p && p.place) || (api.location() && api.location().label) || '--';
 
       if (!p || !p.next) {
         api.paint(el, {

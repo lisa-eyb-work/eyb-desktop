@@ -72,7 +72,7 @@ spacing, colours and the meter.
 | `api.location()` | `{ latitude, longitude, label, source }` |
 | `api.power()` | `{ onBattery, locked, suspended, idleSeconds }` |
 | `api.options` | this widget's entry under `widgets.options` in settings.json |
-| `api.fmt.time(date)` | `HH:MM` |
+| `api.fmt.time(date)` | `HH:MM`, or `H:MM AM/PM` when the clock format is 12h |
 | `api.fmt.duration(ms)` | `1H 24M`, `24M 05S`, `45S` |
 | `api.fmt.pad(n)` | zero-pad to two digits |
 | `api.on('state' \| 'stats', cb)` | called when new data arrives |

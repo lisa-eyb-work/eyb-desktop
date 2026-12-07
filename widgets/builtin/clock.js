@@ -9,7 +9,7 @@ EYB.widgets.register({
     api.paint(el, {
       title: 'CLOCK',
       right: days[d.getDay()],
-      value: api.fmt.pad(d.getHours()) + ':' + api.fmt.pad(d.getMinutes()),
+      value: api.fmt.time(d),
       sub: api.fmt.pad(d.getDate()) + '/' + api.fmt.pad(d.getMonth() + 1) + '/' + d.getFullYear()
     });
   }

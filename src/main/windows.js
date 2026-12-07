@@ -21,6 +21,10 @@ function create(display, kind, file) {
     }
   }));
   platform.attach(win, kind);
+  /* Clicks belong to the desktop unless the interactive scene is on. */
+  if (kind === 'scene') {
+    try { win.setIgnoreMouseEvents(true, { forward: true }); } catch (e) { /* not fatal */ }
+  }
   win.loadFile(file);
   win.once('ready-to-show', () => { win.showInactive(); });
   return win;
@@ -36,7 +40,19 @@ function raiseWidgets() {
 }
 
 /* One scene window per display, plus a single widget layer on the primary display. */
-function buildAll(scene) {
+/* The interactive scene setting: when it is off the scene windows ignore the
+   mouse entirely, so clicks fall through to the desktop icons; when it is on the
+   scene takes them. Pointer movement is forwarded either way. */
+function setInteractive(cfg) {
+  const on = !!(cfg && cfg.sceneOptions && cfg.sceneOptions.interactive);
+  for (const w of sceneWindows) {
+    if (!w || w.isDestroyed()) continue;
+    try { w.setIgnoreMouseEvents(!on, { forward: true }); } catch (e) { /* not fatal */ }
+  }
+  return on;
+}
+
+function buildAll(scene, cfg) {
   for (const w of sceneWindows) {
     try { w.destroy(); } catch (e) { /* already gone */ }
   }
@@ -50,6 +66,7 @@ function buildAll(scene) {
   if (!widgetWindow || widgetWindow.isDestroyed()) {
     widgetWindow = create(screen.getPrimaryDisplay(), 'widgets', path.join(appPath, 'widgets', 'widgets.html'));
   }
+  setInteractive(cfg);
   raiseWidgets();
 }
 
@@ -69,4 +86,4 @@ function sceneWindow() {
   return sceneWindows.find((w) => w && !w.isDestroyed()) || null;
 }
 
-module.exports = { init, buildAll, all, send, raiseWidgets, widgetWindow: () => widgetWindow, sceneWindow };
+module.exports = { init, buildAll, setInteractive, all, send, raiseWidgets, widgetWindow: () => widgetWindow, sceneWindow };

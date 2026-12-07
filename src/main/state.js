@@ -7,6 +7,7 @@ const settings = require('./settings');
 const power = require('./power');
 const weather = require('./weather');
 const scenes = require('./scenes');
+const cities = require('../shared/cities');
 
 const VERSION = require('../../package.json').version;
 
@@ -44,6 +45,7 @@ function build() {
     version: VERSION,
     timezone: localZone(),
     scene: scene ? { id: scene.id, name: scene.name, followSun: scene.followSun } : null,
+    clock: { format: (cfg.clock && cfg.clock.format) || '24h' },
     location: loc,
     power: power.snapshot(),
     performance: { fps: power.frameRate(cfg) },
@@ -76,15 +78,19 @@ function build() {
     };
 
     const prayerCfg = (cfg.widgets.options && cfg.widgets.options.prayer) || {};
-    const pkey = dayKey(now, loc.latitude, loc.longitude, prayerCfg.method + '|' + prayerCfg.madhab);
+    /* The prayer city is its own setting: it can follow the detected location or
+       be a city the user picked, whatever the scene is doing. */
+    const prayerCity = prayerCfg.city && prayerCfg.city !== 'auto' ? cities.get(prayerCfg.city) : null;
+    const pl = prayerCity || loc;
+    const pkey = dayKey(now, pl.latitude, pl.longitude, prayerCfg.method + '|' + prayerCfg.madhab);
     if (prayerDay.key !== pkey) {
-      prayerDay = { key: pkey, data: prayer.times(now, loc.latitude, loc.longitude, prayerCfg) };
+      prayerDay = { key: pkey, data: prayer.times(now, pl.latitude, pl.longitude, prayerCfg) };
     }
     const times = prayerDay.data.times;
     let next = prayer.next(times, now);
     if (!next) {
       const tomorrow = new Date(now.getTime() + 86400000);
-      next = prayer.next(prayer.times(tomorrow, loc.latitude, loc.longitude, prayerCfg).times, now);
+      next = prayer.next(prayer.times(tomorrow, pl.latitude, pl.longitude, prayerCfg).times, now);
     }
     out.prayers = {
       times: {
@@ -98,7 +104,9 @@ function build() {
       next: next ? { name: next.name, time: next.time.getTime() } : null,
       method: prayerDay.data.method,
       methodName: prayerDay.data.methodName,
-      madhab: prayerDay.data.madhab
+      madhab: prayerDay.data.madhab,
+      city: prayerCity ? prayerCity.id : 'auto',
+      place: pl.label || null
     };
 
     const hkey = dayKey(now, 0, 0) + '|' + localZone();

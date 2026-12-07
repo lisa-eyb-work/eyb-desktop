@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EYB Desktop Settings</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<div id="win">
+  <div class="title">
+    <b>EYB DESKTOP &mdash; SETTINGS</b>
+    <div class="meta">
+      <span id="ver">--</span>
+      <span>ESC TO CLOSE</span>
+      <button class="close" data-action="close">CLOSE</button>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="grid">
+
+      <!-- SCENE -->
+      <div class="card">
+        <h3>SCENE</h3>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="row">
+          <span class="lbl">FOLLOW THE REAL SUN</span>
+          <button class="sw" data-path="sceneOptions.followSun" aria-label="Follow the real sun"><i></i></button>
+        </div>
+        <div class="row">
+          <span class="lbl">SCENE AS DESKTOP PICTURE</span>
+          <button class="sw" data-desktop-picture aria-label="Scene as desktop picture"><i></i></button>
+        </div>
+        <div class="note">Keeps a still frame of the scene in the menu bar strip and in screenshots.
+          macOS asks once for permission to change the picture.</div>
+        <div class="row" style="margin-top:8px">
+          <span class="lbl">HIDE MENU BAR</span>
+          <button class="btn" data-action="menubar">OPEN SYSTEM SETTING</button>
+        </div>
+        <div class="note">The strip above the scene is macOS's own layer, not part of the app. Hiding the
+          menu bar makes the scene run edge to edge; this button opens the System Setting, it does not
+          change it for you.</div>
+      </div>
+
+      <!-- WIDGETS -->
+      <div class="card wlist">
+        <h3>WIDGETS</h3>
+        <div id="widgets"></div>
+        <div class="row" style="margin-top:8px">
+          <span class="hint" style="text-align:left">Drag them on the wallpaper to place them</span>
+          <button class="btn" data-action="layout">EDIT LAYOUT</button>
+        </div>
+        <div class="row">
+          <span class="hint" style="text-align:left">Back to the default column</span>
+          <button class="btn" data-action="reset-layout">RESET POSITIONS</button>
+        </div>
+      </div>
+
+      <!-- CLOCK -->
+      <div class="card">
+        <h3>CLOCK AND DATE</h3>
+        <div class="row">
+          <span class="lbl">FORMAT</span>
+          <div class="seg" data-path="clock.format">
+            <button data-value="24h">24H</button>
+            <button data-value="12h">12H</button>
+          </div>
+        </div>
+        <div class="note">Applies to the clock widget, the prayer card and the menu bar text icon.</div>
+        <div class="row" style="margin-top:8px">
+          <span class="lbl">HIJRI LABELS</span>
+          <div class="seg" data-path="widgets.options.hijri.labelLang">
+            <button data-value="en">EN</button>
+            <button data-value="ar">AR</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRAYER -->
+      <div class="card">
+        <h3>PRAYER TIMES</h3>
+        <div class="row stack">
+          <span class="lbl">CITY</span>
+          <select data-path="widgets.options.prayer.city" id="prayer-city"></select>
+        </div>
+        <div class="row stack">
+          <span class="lbl">METHOD</span>
+          <select data-path="widgets.options.prayer.method" id="prayer-method"></select>
+        </div>
+        <div class="row">
+          <span class="lbl">ASR</span>
+          <div class="seg" data-path="widgets.options.prayer.madhab">
+            <button data-value="shafi">SHAFI</button>
+            <button data-value="hanafi">HANAFI</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="lbl">LABELS</span>
+          <div class="seg" data-path="widgets.options.prayer.labelLang">
+            <button data-value="en">EN</button>
+            <button data-value="ar">AR</button>
+          </div>
+        </div>
+        <div class="note">The city drives the prayer widget only. AUTO follows the location below.</div>
+      </div>
+
+      <!-- WEATHER -->
+      <div class="card">
+        <h3>WEATHER</h3>
+        <div class="row">
+          <span class="lbl">UNITS</span>
+          <div class="seg" data-path="widgets.options.weather.units">
+            <button data-value="metric">&deg;C</button>
+            <button data-value="imperial">&deg;F</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="lbl">LABELS</span>
+          <div class="seg" data-path="widgets.options.weather.labelLang">
+            <button data-value="en">EN</button>
+            <button data-value="ar">AR</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="lbl">REFRESH</span>
+          <select data-path="weather.refreshMinutes" id="weather-refresh"></select>
+        </div>
+        <div class="note">Open-Meteo, no account and no key. Nothing is sent but the coordinates.</div>
+      </div>
+
+      <!-- LOCATION -->
+      <div class="card">
+        <h3>LOCATION</h3>
+        <div class="row stack">
+          <span class="lbl">SCENE AND SUN</span>
+          <select data-path="location" id="location-city"></select>
+        </div>
+        <div class="row">
+          <span class="lbl">DETECTED</span>
+          <span class="hint" id="detected">--</span>
+        </div>
+        <div class="note">The time zone gives the city offline. AUTO BY IP asks a keyless service once at
+          launch when the zone is unknown.</div>
+      </div>
+
+      <!-- PERFORMANCE -->
+      <div class="card wide">
+        <h3>PERFORMANCE AND INTERACTION</h3>
+        <div class="row">
+          <span class="lbl">INTERACTIVE SCENE</span>
+          <button class="sw" data-path="sceneOptions.interactive" aria-label="Interactive scene"><i></i></button>
+        </div>
+        <div class="note">Off by default. Clicks reach the scene only while this is on; with it off, clicks go
+          to your desktop icons as usual. Costs nothing while the pointer is still.</div>
+        <div class="rule"></div>
+        <div class="row">
+          <span class="lbl">FRAMES PER SECOND</span>
+          <span class="val" id="fpsAc-val">--</span>
+        </div>
+        <input type="range" data-path="performance.fpsAc" id="fpsAc" min="5" max="60" step="1">
+        <div class="row">
+          <span class="lbl">ON BATTERY</span>
+          <span class="val" id="fpsBattery-val">--</span>
+        </div>
+        <input type="range" data-path="performance.fpsBattery" id="fpsBattery" min="1" max="30" step="1">
+        <div class="row">
+          <span class="lbl">FRAMES WHEN IDLE</span>
+          <span class="val" id="fpsIdle-val">--</span>
+        </div>
+        <input type="range" data-path="performance.fpsIdle" id="fpsIdle" min="1" max="10" step="1">
+        <div class="row">
+          <span class="lbl">IDLE AFTER</span>
+          <span class="val" id="idleAfterSeconds-val">--</span>
+        </div>
+        <input type="range" data-path="performance.idleAfterSeconds" id="idleAfterSeconds" min="1" max="15" step="1">
+        <div class="row">
+          <span class="lbl">PAUSE WHEN LOCKED</span>
+          <button class="sw" data-path="performance.pauseWhenLocked" aria-label="Pause when locked"><i></i></button>
+        </div>
+      </div>
+
+      <!-- UPDATES -->
+      <div class="card">
+        <h3>UPDATES</h3>
+        <div class="row">
+          <span class="lbl">CHECK FOR UPDATES</span>
+          <button class="sw" data-path="updates.check" aria-label="Check for updates"><i></i></button>
+        </div>
+        <div class="row">
+          <span class="lbl">EVERY</span>
+          <select data-path="updates.intervalHours" id="updates-interval"></select>
+        </div>
+        <div class="row">
+          <span class="lbl">STATUS</span>
+          <span class="hint" id="update-status">--</span>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <span class="lbl">LAUNCH AT LOGIN</span>
+          <button class="sw" data-login aria-label="Launch at login"><i></i></button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn" data-action="check-now">CHECK NOW</button>
+          <button class="btn" data-action="scenes-folder">SCENES FOLDER</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="foot">
+      <span>AGPL-3.0 &middot; OPEN SOURCE &middot; <span id="foot-ver">--</span></span>
+      <span class="btns">
+        <button class="btn" data-action="reset-all">RESET ALL</button>
+        <button class="btn p" data-action="close">DONE</button>
+      </span>
+    </div>
+  </div>
+</div>
+<script src="settings.js"></script>
+</body>
+</html>

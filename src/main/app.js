@@ -18,6 +18,9 @@ const catalog = require('../../widgets/catalog.json');
 const updater = require('./updater');
 const desktopPicture = require('./desktop-picture');
 const ui = require('./ui-state');
+const settingsWindow = require('./settings-window');
+const cities = require('../shared/cities');
+const prayer = require('../shared/prayer');
 
 let stateTimer = null;
 let statsTimer = null;
@@ -58,7 +61,7 @@ function startTimers() {
 
 function rebuild(sceneId) {
   const scene = scenes.resolve(sceneId || settings.get().scene);
-  windows.buildAll(scene);
+  windows.buildAll(scene, settings.get());
   broadcastState();
   if (settings.get().desktopPicture && settings.get().desktopPicture.on) {
     setTimeout(() => { useSceneAsDesktopPicture(true); }, 1500);
@@ -125,7 +128,9 @@ async function useSceneAsDesktopPicture(on) {
 }
 
 function onChange(what) {
-  if (what === 'desktop-picture-on' || what === 'desktop-picture-off') {
+  if (what === 'settings') {
+    settingsWindow.open();
+  } else if (what === 'desktop-picture-on' || what === 'desktop-picture-off') {
     useSceneAsDesktopPicture(what === 'desktop-picture-on');
   } else if (what === 'scene' || what === 'reload') {
     rebuild();
@@ -134,6 +139,66 @@ function onChange(what) {
     const win = windows.widgetWindow();
     if (win && !win.isDestroyed()) win.reload();
   }
+  tray.build(onChange);
+}
+
+/* ---------- settings ---------- */
+
+/* The sliders are ranges in the page, but a range in a page is not a rule. */
+const LIMITS = {
+  'performance.fpsAc': [5, 60],
+  'performance.fpsBattery': [1, 30],
+  'performance.fpsIdle': [1, 10],
+  'performance.idleAfterSeconds': [60, 900],
+  'weather.refreshMinutes': [5, 240],
+  'updates.intervalHours': [1, 168]
+};
+
+function clampLimits(patch) {
+  const out = JSON.parse(JSON.stringify(patch || {}));
+  for (const key of Object.keys(LIMITS)) {
+    const keys = key.split('.');
+    let at = out;
+    for (let i = 0; i < keys.length - 1 && at; i++) at = at[keys[i]];
+    const leaf = keys[keys.length - 1];
+    if (at && typeof at[leaf] === 'number') {
+      const lo = LIMITS[key][0];
+      const hi = LIMITS[key][1];
+      at[leaf] = Math.min(hi, Math.max(lo, Math.round(at[leaf])));
+    }
+  }
+  return out;
+}
+
+function pick(obj, path) {
+  return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+
+/* Every control writes a leaf; this is where a leaf turns into the thing it
+   actually changes. Called after the file is written, with the config as it was
+   before, so a change is acted on once and only for what changed. */
+function applyConfig(before) {
+  const after = settings.get();
+  const changed = (p) => JSON.stringify(pick(before, p)) !== JSON.stringify(pick(after, p));
+
+  if (changed('scene')) rebuild();
+  if (changed('sceneOptions.interactive')) windows.setInteractive(after);
+  if (changed('widgets.enabled') || changed('widgets.options')) {
+    const win = windows.widgetWindow();
+    if (win && !win.isDestroyed()) win.reload();
+  }
+  if (changed('desktopPicture.on')) {
+    useSceneAsDesktopPicture(!!(after.desktopPicture && after.desktopPicture.on));
+  }
+  if (changed('weather.refreshMinutes') || changed('weather.enabled')) startTimers();
+  if (changed('location')) {
+    resolveLocationAndWeather(true).then(() => {
+      if (state.getLocation()) rebuild();
+    });
+  }
+
+  broadcastState();
+  settingsWindow.send('eyb:config-push', after);
   tray.build(onChange);
 }
 
@@ -176,6 +241,45 @@ function registerIpc() {
   ipcMain.handle('eyb:desktop-picture', (_e, on) => useSceneAsDesktopPicture(!!on));
   ipcMain.handle('eyb:update-check', () => updater.check(false));
   ipcMain.handle('eyb:update-status', () => updater.status());
+
+  /* ---- settings window ---- */
+  ipcMain.handle('eyb:open-settings', () => settingsWindow.open());
+  ipcMain.handle('eyb:settings-close', () => { settingsWindow.close(); return true; });
+  ipcMain.handle('eyb:patch-settings', (_e, patch) => {
+    const before = JSON.parse(JSON.stringify(settings.get()));
+    const clean = clampLimits(settings.sanitize(patch));
+    if (clean.scene && !scenes.read(clean.scene)) delete clean.scene;
+    const cfg = settings.set(clean);
+    applyConfig(before);
+    return cfg;
+  });
+  ipcMain.handle('eyb:reset-settings', () => {
+    const before = JSON.parse(JSON.stringify(settings.get()));
+    const cfg = settings.reset();
+    applyConfig(before);
+    rebuild();
+    return cfg;
+  });
+  ipcMain.handle('eyb:cities', () => cities.list());
+  /* Only the widgets that ship built in: the two examples in widgets/examples are
+     for people writing their own and have no place in a settings list. */
+  ipcMain.handle('eyb:widget-list', () => catalog.widgets.filter((w) => String(w.file || '').indexOf('builtin/') === 0));
+  ipcMain.handle('eyb:prayer-methods', () => Object.keys(prayer.METHODS).map((id) => ({ id, name: prayer.METHODS[id].name })));
+  ipcMain.handle('eyb:scenes', () => scenes.list().map((s) => ({ id: s.id, name: s.name })));
+  ipcMain.handle('eyb:login-item', (_e, on) => {
+    if (on === undefined) return tray.loginItemOn();
+    return tray.setLoginItem(!!on);
+  });
+  ipcMain.handle('eyb:open-system', (_e, pane) => {
+    const url = pane === 'menubar'
+      ? 'x-apple.systempreferences:com.apple.ControlCenter-Settings.extension'
+      : 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension';
+    return shell.openExternal(url);
+  });
+  ipcMain.handle('eyb:edit-layout', () => {
+    settingsWindow.close();
+    return setLayoutMode(true);
+  });
 }
 
 /* A small file a user can send us when the menu bar item or the wallpaper does
@@ -218,6 +322,7 @@ function start() {
     platform.goBackground(app);
 
     settings.init(app.getPath('userData'));
+    settingsWindow.init(APP_PATH);
     location.init(app.getPath('userData'));
     weather.init(app.getPath('userData'));
     scenes.init(APP_PATH);

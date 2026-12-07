@@ -33,5 +33,20 @@ contextBridge.exposeInMainWorld('eyb', {
   onLayoutEdit: (cb) => ipcRenderer.on('eyb:layout-edit', (_e, on) => cb(on)),
 
   updateStatus: () => ipcRenderer.invoke('eyb:update-status'),
-  checkForUpdates: () => ipcRenderer.invoke('eyb:update-check')
+  checkForUpdates: () => ipcRenderer.invoke('eyb:update-check'),
+
+  /* Settings window: one generic patch, and the lists the pickers need. */
+  patch: (patch) => ipcRenderer.invoke('eyb:patch-settings', patch),
+  onConfig: (cb) => ipcRenderer.on('eyb:config-push', (_e, data) => cb(data)),
+  cities: () => ipcRenderer.invoke('eyb:cities'),
+  prayerMethods: () => ipcRenderer.invoke('eyb:prayer-methods'),
+  widgetList: () => ipcRenderer.invoke('eyb:widget-list'),
+  scenes: () => ipcRenderer.invoke('eyb:scenes'),
+  openSettings: () => ipcRenderer.invoke('eyb:open-settings'),
+  close: () => ipcRenderer.invoke('eyb:settings-close'),
+  resetSettings: () => ipcRenderer.invoke('eyb:reset-settings'),
+  loginItem: (on) => ipcRenderer.invoke('eyb:login-item', on),
+  openSystem: (pane) => ipcRenderer.invoke('eyb:open-system', pane),
+  editLayout: () => ipcRenderer.invoke('eyb:edit-layout'),
+  checkNow: () => ipcRenderer.invoke('eyb:update-check')
 });
