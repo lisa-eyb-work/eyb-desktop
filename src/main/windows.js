@@ -43,8 +43,11 @@ function raiseWidgets() {
 /* The interactive scene setting: when it is off the scene windows ignore the
    mouse entirely, so clicks fall through to the desktop icons; when it is on the
    scene takes them. Pointer movement is forwarded either way. */
+let lastInteractive = null;
+
 function setInteractive(cfg) {
   const on = !!(cfg && cfg.sceneOptions && cfg.sceneOptions.interactive);
+  lastInteractive = on;
   for (const w of sceneWindows) {
     if (!w || w.isDestroyed()) continue;
     try { w.setIgnoreMouseEvents(!on, { forward: true }); } catch (e) { /* not fatal */ }
@@ -86,4 +89,4 @@ function sceneWindow() {
   return sceneWindows.find((w) => w && !w.isDestroyed()) || null;
 }
 
-module.exports = { init, buildAll, setInteractive, all, send, raiseWidgets, widgetWindow: () => widgetWindow, sceneWindow };
+module.exports = { init, buildAll, setInteractive, lastInteractive: () => lastInteractive, all, send, raiseWidgets, widgetWindow: () => widgetWindow, sceneWindow };
