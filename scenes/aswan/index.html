@@ -76,6 +76,52 @@ let tx = 0, idle = 0;
 let words = { sail: '', ship: '' };
 let night = 0.4;
 
+/* Where the sail mark sits, per set: its ink centre in layer pixels, as measured.
+   Sunset gets it a little smaller so it does not crowd the sail. */
+const MARK = {
+  day:    { x: 265,  y: 599, scale: 1 },
+  sunset: { x: 1387, y: 637, scale: 1 },
+  night:  { x: 220,  y: 618, scale: 1 }
+};
+const MARK_CENTRE = { x: 12, y: 10 };
+let markPixels = null;
+let markOn = true;
+
+/* The mark is a white silhouette, so its shape is all that is needed: read the
+   pixels once, then stamp them in the set's sail ink. */
+function loadMark() {
+  const img = new Image();
+  img.onload = function () {
+    const cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    const cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    const data = cx.getImageData(0, 0, cv.width, cv.height).data;
+    const px = [];
+    for (let y = 0; y < cv.height; y++) {
+      for (let x = 0; x < cv.width; x++) {
+        if (data[(y * cv.width + x) * 4 + 3] > 96) px.push([x, y]);
+      }
+    }
+    markPixels = { w: cv.width, h: cv.height, px: px };
+    if (current) build(current);
+  };
+  img.onerror = function () { console.log('sail mark: the sprite did not load'); };
+  img.src = 'sprites/aswan-sail-mark-lateen.png';
+}
+
+function stampMark(fb, set) {
+  const spot = MARK[set];
+  const ink = (INK[set] || INK.sunset).sail;
+  if (!markOn || !markPixels || !spot || !ink) return;
+  const x0 = Math.round(spot.x - MARK_CENTRE.x);
+  const y0 = Math.round(spot.y - MARK_CENTRE.y);
+  for (let i = 0; i < markPixels.px.length; i++) {
+    const p = markPixels.px[i];
+    fb.px(x0 + p[0], y0 + p[1], ink[0], ink[1]);
+  }
+}
+
 /* ---------- the words ---------- */
 
 /* The app's 3x5 font, one framebuffer pixel per font pixel: five fb px tall, which
@@ -143,7 +189,7 @@ function build(set) {
     cx.imageSmoothingEnabled = false;
     const fb = Aswan.drawLayer(name, set, 0);
     if (name === 'ship') stampShip(fb, set);
-    if (name === 'feluccas') stampSail(fb, set);
+    if (name === 'feluccas') { stampSail(fb, set); stampMark(fb, set); }
     fb.blit(cx);
     frame.appendChild(cv);
     nodes.push({ name: name, depth: DEPTH[name] || 0.3, cv: cv });
@@ -207,6 +253,10 @@ scene.onUpdate(function (s) {
     words = { sail: s.sceneText.sail || '', ship: s.sceneText.ship || '' };
     if (changed) build(setFor(night));
   }
+  if (s && typeof s.mark === 'boolean') {
+    const want = s.mark;
+    if (want !== markOn) { markOn = want; if (current) build(current); }
+  }
   if (s && typeof s.interactive === 'boolean' && s.interactive !== interactive) {
     interactive = s.interactive;
     startLife().show(interactive);
@@ -227,6 +277,7 @@ setInterval(function () { idle += 16; if (nodes.length) apply(); }, 250);
 
 window.addEventListener('resize', fit);
 fit();
+loadMark();
 build('sunset');
 
 /* A harness and a diag run can drive the same path a pointer takes. */

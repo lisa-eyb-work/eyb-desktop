@@ -124,6 +124,19 @@
       ],
       "scale": 2
     },
-    "_note": "anchors are in image pixels of the trimmed PNG: for idle/wring it is the point between the feet, for swim the middle of the body, for the fish its middle. Draw at 1x or 2x with image-rendering: pixelated."
+    "_note": "anchors are in image pixels of the trimmed PNG: for idle/wring it is the point between the feet, for swim the middle of the body, for the fish its middle. Draw at 1x or 2x with image-rendering: pixelated.",
+    "sail-mark": {
+      "file": "sprites/aswan-sail-mark-lateen.png",
+      "size": [
+        24,
+        22
+      ],
+      "anchor_px": [
+        12,
+        10
+      ],
+      "scale": 1,
+      "note": "the sail mark: white silhouette on transparent, tinted with the set's sail ink and stamped into the feluccas layer"
+    }
   }
 }

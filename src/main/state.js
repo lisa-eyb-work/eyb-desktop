@@ -50,6 +50,8 @@ function build() {
     sceneText: sceneText.resolve(cfg.sceneOptions && cfg.sceneOptions.text),
     /* The scene only listens for clicks while the user has asked for it. */
     interactive: !!(cfg.sceneOptions && cfg.sceneOptions.interactive),
+    /* The sail mark, on unless it has been turned off. */
+    mark: !(cfg.sceneOptions && cfg.sceneOptions.mark === false),
     location: loc,
     power: power.snapshot(),
     performance: { fps: power.frameRate(cfg) },

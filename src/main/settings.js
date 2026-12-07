@@ -15,6 +15,7 @@ const DEFAULTS = {
     text: { sail: 'EYB TECH', ship: 'EYBTECH.COM' },
     /* Off by default: clicks belong to the desktop unless this is on. */
     interactive: false,
+    mark: true,
     /* Used only when the sun cannot be computed (no location at all). */
     fallbackNight: 0.35
   },
