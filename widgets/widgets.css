@@ -24,3 +24,19 @@ body { font-family: 'Silkscreen', ui-monospace, Menlo, monospace; -webkit-font-s
    into the system Arabic font instead of the pixel font. */
 .widget.ar .card { font-family: -apple-system, 'Geeza Pro', 'Segoe UI', 'Noto Naskh Arabic', sans-serif; -webkit-font-smoothing: antialiased; }
 .widget.ar .head, .widget.ar .sub { letter-spacing: 0; }
+
+/* --- free layout (widget layout editor) ------------------------------------ */
+#stack.free { position: fixed; inset: 0; width: auto; display: block; gap: 0; }
+#stack.free .widget { position: absolute; }
+#stack.free .slot { height: 100%; }
+#stack.free .widget .card { height: 100%; overflow: hidden; }
+.widget .resize { display: none; position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px;
+  background: #35d6b8; border: 2px solid #0b0e2e; border-radius: 2px; cursor: nwse-resize; }
+body.editing #stack.free .widget .resize { display: block; }
+body.editing #stack .widget { cursor: move; }
+body.editing #stack .widget .card { outline: 1px dashed rgba(53, 214, 184, 0.75); outline-offset: 2px; }
+#hint { display: none; position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+  font-family: 'Silkscreen', ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: 1px;
+  color: #cfd3f5; background: #0b0e2e; border: 1px solid #3a3f7a; border-radius: 6px;
+  padding: 8px 14px; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+body.editing #hint { display: block; }

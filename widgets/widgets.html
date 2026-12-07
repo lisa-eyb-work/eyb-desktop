@@ -10,12 +10,15 @@
 <script src="../src/shared/hijri.js"></script>
 <script src="../src/renderer/eyb-fallback.js"></script>
 <script src="../src/renderer/widgets-sdk.js"></script>
+<script src="../src/renderer/widgets-layout.js"></script>
 <script>
   /* The stack, in order. `defaults` is only used when the page is opened outside
      the app; inside the app the list comes from settings.json. */
   EYB.widgets.boot({
     mount: document.getElementById('stack'),
     defaults: ['clock', 'cpu', 'ram', 'disk', 'prayer', 'hijri', 'weather']
+  }).then(function () {
+    EYB.layout.attach();
   });
 </script>
 </body></html>

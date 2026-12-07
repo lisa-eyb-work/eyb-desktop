@@ -19,6 +19,9 @@ const DEFAULTS = {
   },
   widgets: {
     enabled: ['clock', 'cpu', 'ram', 'disk', 'prayer', 'hijri', 'weather'],
+    /* Empty means "use the default right-hand column". Filled in by the layout
+       editor: { "<widget id>": { "x": 0, "y": 0, "w": 210, "h": 78 } } */
+    layout: {},
     options: {
       clock: {},
       cpu: {},

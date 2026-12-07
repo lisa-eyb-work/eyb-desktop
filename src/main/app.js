@@ -15,6 +15,7 @@ const windows = require('./windows');
 const tray = require('./tray');
 const catalog = require('../../widgets/catalog.json');
 const updater = require('./updater');
+const ui = require('./ui-state');
 
 let stateTimer = null;
 let statsTimer = null;
@@ -59,6 +60,19 @@ function rebuild(sceneId) {
   broadcastState();
 }
 
+/* The widget layer covers the whole screen but must not swallow clicks meant for
+   the desktop icons. It ignores mouse events by default; the page tells us when
+   the pointer is over a card, and we stop ignoring only for that. While the layout
+   editor is open the whole layer takes the mouse. */
+function setLayoutMode(on) {
+  ui.layoutMode = !!on;
+  const win = windows.widgetWindow();
+  if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!ui.layoutMode, { forward: true });
+  windows.send('eyb:layout-edit', ui.layoutMode);
+  tray.build(onChange);
+  return ui.layoutMode;
+}
+
 function onChange(what) {
   if (what === 'scene' || what === 'reload') {
     rebuild();
@@ -81,6 +95,22 @@ function registerIpc() {
   });
   ipcMain.handle('eyb:reload', () => { rebuild(); return true; });
   ipcMain.handle('eyb:open-scenes', () => shell.openPath(scenes.dir()));
+  ipcMain.on('eyb:pointer-over', (_e, over) => {
+    const win = windows.widgetWindow();
+    if (!win || win.isDestroyed() || ui.layoutMode) return;
+    win.setIgnoreMouseEvents(!over, { forward: true });
+  });
+  ipcMain.handle('eyb:save-layout', (_e, layout) => {
+    settings.set({ widgets: { layout: layout || {} } });
+    return true;
+  });
+  ipcMain.handle('eyb:layout-mode', (_e, on) => setLayoutMode(on));
+  ipcMain.handle('eyb:reset-layout', () => {
+    settings.set({ widgets: { layout: {} } });
+    const win = windows.widgetWindow();
+    if (win && !win.isDestroyed()) win.reload();
+    return true;
+  });
   ipcMain.handle('eyb:update-check', () => updater.check(false));
   ipcMain.handle('eyb:update-status', () => updater.status());
 }
@@ -107,6 +137,7 @@ function start() {
     registerIpc();
     rebuild();
     tray.build(onChange);
+    setLayoutMode(false);
 
     const cfg = settings.get();
     if (!cfg.updates || cfg.updates.check !== false) {
@@ -135,4 +166,4 @@ function start() {
   });
 }
 
-module.exports = { start, APP_PATH: () => APP_PATH };
+module.exports = { start, APP_PATH: () => APP_PATH, setLayoutMode };
