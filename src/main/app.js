@@ -18,6 +18,7 @@ const catalog = require('../../widgets/catalog.json');
 const updater = require('./updater');
 const desktopPicture = require('./desktop-picture');
 const ui = require('./ui-state');
+const links = require('../shared/links');
 const settingsWindow = require('./settings-window');
 const cities = require('../shared/cities');
 const prayer = require('../shared/prayer');
@@ -244,6 +245,9 @@ function registerIpc() {
 
   /* ---- settings window ---- */
   ipcMain.handle('eyb:open-settings', () => settingsWindow.open());
+  /* The window never gets a general openExternal: it can open this one address. */
+  ipcMain.handle('eyb:links', () => ({ website: links.WEBSITE }));
+  ipcMain.handle('eyb:open-website', () => shell.openExternal(links.WEBSITE));
   ipcMain.handle('eyb:settings-close', () => { settingsWindow.close(); return true; });
   ipcMain.handle('eyb:patch-settings', (_e, patch) => {
     const before = JSON.parse(JSON.stringify(settings.get()));
