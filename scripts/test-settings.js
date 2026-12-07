@@ -82,6 +82,9 @@ while ((m = attr.exec(html))) covered.add(m[1]);
 
 /* Controls that are not a plain data-path. */
 ['scene', 'widgets.enabled', 'widgets.layout', 'location', 'desktopPicture.on'].forEach((p) => covered.add(p));
+/* The scene-text fields carry their setting in data-text rather than data-path. */
+const textField = /data-text="([^"]+)"/g;
+while ((m = textField.exec(html))) covered.add('sceneOptions.text.' + m[1]);
 
 /* Settings that are real but deliberately not a control, with the reason. */
 const INTERNAL = {
@@ -121,6 +124,36 @@ const dangling = [...covered].filter((p) => {
   return !(head in D);
 });
 check('no control points at a missing setting', dangling.length === 0, dangling.join(', '));
+
+/* ---- the words printed on the art ---- */
+const text = require('../src/shared/scene-text');
+check('shipped sail text', text.resolve({}).sail === 'EYB TECH');
+check('shipped ship text', text.resolve({}).ship === 'EYBTECH.COM');
+check('missing values fall back to the shipped words',
+  text.resolve({ sail: null, ship: undefined }).ship === 'EYBTECH.COM');
+check('non-Latin is dropped, not drawn', text.clean('EYB TECH \u2605 \u0645\u0631\u062d\u0628\u0627 123', 17) === 'EYB TECH 123');
+check('lowercase is raised', text.ship('eybtech.com') === 'EYBTECH.COM');
+check('the sail is cut to what the cloth holds', text.sail('A'.repeat(40)).length === text.LIMITS.sail);
+check('the hull is cut to what the line holds', text.ship('A'.repeat(40)).length === text.LIMITS.ship);
+check('two words split on the space', text.sailLines('EYB TECH').join('|') === 'EYB|TECH');
+check('one long word splits down the middle', text.sailLines('EYBTECH').join('|') === 'EYBT|ECH');
+check('a short word stays one line', text.sailLines('EYB').length === 1);
+check('no text is no lines', text.sailLines('').length === 0);
+check('only the glyphs the font has survive', text.clean('A@#$%^B', 17) === 'AB');
+const micro = require('../src/shared/microfont');
+check('the preview font is the same size', micro.width('EYB') === 11 && micro.width('') === 0);
+check('fit never returns more than the surface holds', micro.width(micro.fit('EYBTECH.COM', 17)) <= 17, micro.fit('EYBTECH.COM', 17));
+check('four characters fit the sail surface', micro.width('EYBT') <= 17 && micro.width('EYBTX') > 17);
+check('fifteen characters fit the hull line with a margin', micro.width('A'.repeat(15)) <= 69 && micro.width('A'.repeat(18)) > 69);
+check('the sanitiser keeps the scene text', (function () {
+  const clean = settings.sanitize({ sceneOptions: { text: { sail: 'HELLO', ship: 'SHIP' } } });
+  return clean.sceneOptions && clean.sceneOptions.text.sail === 'HELLO' && clean.sceneOptions.text.ship === 'SHIP';
+})());
+check('the sanitiser keeps the interactive switch', (function () {
+  const clean = settings.sanitize({ sceneOptions: { interactive: true } });
+  return clean.sceneOptions && clean.sceneOptions.interactive === true;
+})());
+check('the defaults carry the interactive switch', D.sceneOptions.interactive === false);
 
 /* ---- the company site in the footer ---- */
 check('the footer carries the company site', /data-action="website"/.test(html));

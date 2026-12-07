@@ -22,6 +22,7 @@ const links = require('../shared/links');
 const settingsWindow = require('./settings-window');
 const cities = require('../shared/cities');
 const prayer = require('../shared/prayer');
+const sceneText = require('../shared/scene-text');
 
 let stateTimer = null;
 let statsTimer = null;
@@ -253,6 +254,11 @@ function registerIpc() {
     const before = JSON.parse(JSON.stringify(settings.get()));
     const clean = clampLimits(settings.sanitize(patch));
     if (clean.scene && !scenes.read(clean.scene)) delete clean.scene;
+    /* The words on the art go through the same rule the scene prints by, so what
+       the window shows is what the sail and the hull will carry. */
+    if (clean.sceneOptions && clean.sceneOptions.text) {
+      clean.sceneOptions.text = sceneText.resolve(clean.sceneOptions.text);
+    }
     const cfg = settings.set(clean);
     applyConfig(before);
     return cfg;
