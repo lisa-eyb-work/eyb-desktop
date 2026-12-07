@@ -1,10 +1,10 @@
 {
   "id": "aswan",
-  "name": "Aswan Sunset",
+  "name": "Aswan",
   "author": "EYB Tech",
-  "description": "The Nile at Aswan, with the Nubian village on the far bank and feluccas on the water. The sky, the sun's place in it and the light on the water follow the real sun at your location.",
+  "description": "The Nile at Aswan from Qubbet el-Hawa, in three layered time-of-day sets (day, sunset, night) that follow the real sun at your location. Each layer slides on its own parallax depth with the pointer.",
   "entry": "index.html",
-  "width": 320,
-  "height": 200,
+  "width": 900,
+  "height": 491,
   "followSun": true
 }

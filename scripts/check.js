@@ -137,7 +137,15 @@ console.log('pages');
     const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
     ok(page + ' loads the pixel kit', /pixel-kit\.js/.test(html));
     ok(page + ' loads the scene runtime', /scene-runtime\.js/.test(html));
-    ok(page + ' has a 320x200 buffer', /width="320" height="200"/.test(html));
+    /* The layered Aswan scene draws its layers from aswan.js; the other two draw
+       into a single 320x200 canvas. */
+    if (/aswan\.js/.test(html)) {
+      ok(page + ' loads the layer art', /aswan\.js/.test(html));
+      ok(page + ' has the layer manifest', fs.existsSync(path.join(ROOT, 'scenes', 'aswan', 'layers.json')));
+      ok(page + ' prints the scene words', /scene-text\.js/.test(html) && /microfont\.js/.test(html));
+    } else {
+      ok(page + ' has a 320x200 buffer', /width="320" height="200"/.test(html));
+    }
   }
 }
 
