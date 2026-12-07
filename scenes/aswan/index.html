@@ -2,817 +2,196 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aswan Sunset · EYB Desktop</title>
+<title>Aswan &middot; EYB Desktop</title>
 <style>
-  html,body{margin:0;height:100%;background:#0a0714;overflow:hidden}
-  #stage{position:fixed;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
-  #wrap{position:relative;line-height:0;flex:0 0 auto;will-change:transform}
-  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
-  #lg{position:absolute;left:0;top:0;width:0;height:0;display:none;pointer-events:none;mix-blend-mode:multiply;opacity:.80;filter:blur(.4px);}
+  html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  /* 1512x982 is the reference window; the frame is scaled to cover whatever the
+     real display is, so the scene never letterboxes. */
+  #frame {
+    position: absolute; left: 50%; top: 50%; width: 1512px; height: 982px;
+    transform: translate(-50%, -50%) scale(1); transform-origin: center center;
+    overflow: hidden; background: #05070d;
+  }
+  .layer {
+    position: absolute; left: -144px; top: 0; width: 1800px; height: 982px;
+    image-rendering: pixelated; will-change: transform;
+  }
 </style>
-<script src="../../src/shared/sun.js"></script>
-<script src="../../src/renderer/eyb-fallback.js"></script>
-<script src="../../src/shared/scene-text.js"></script>
-<script src="../../src/renderer/pixel-kit.js"></script>
-<script src="../../src/renderer/scene-runtime.js"></script>
 </head>
 <body>
-<div id="stage"><div id="wrap"><canvas id="cv" width="320" height="200"></canvas><img id="lg" alt=""></div></div>
+<div id="stage"><div id="frame"></div></div>
+<script src="../../src/shared/scene-text.js"></script>
+<script src="../../src/shared/microfont.js"></script>
+<script src="aswan.js"></script>
+<script src="sprites.js"></script>
+<script src="../../src/renderer/pixel-kit.js"></script>
+<script src="../../src/renderer/scene-runtime.js"></script>
 <script>
 "use strict";
-/* ============ editable settings ============ */
-const TAGLINE   = "EYBTECH.COM";   /* the shipped hull line; the settings window can change it */
-/* The words on the art come from the settings window. These are only the shipped
-   fallbacks, used before the first state arrives. */
-let SAIL_TEXT = "EYB TECH";
-let SHIP_TEXT = TAGLINE;
-const LOGO_FILE = "logo.png";      /* drop a replacement with the same name */
-/* The sun no longer runs on a fixed cycle: NIGHT and SUN_X below come from the
-   real sun at your location (window.eyb). FPS is the ceiling; the app lowers it
-   on battery, when the screen is locked and when the machine is idle. */
-const FPS       = 30;
-/* =========================================== */
+/* The layered Aswan art, composed here: three time-of-day sets drawn by aswan.js,
+   one visible at a time, each layer sliding on its own parallax depth, and the
+   words the user set printed into the layers that carry them.
 
-const W = 320, H = 200, HOR = 92;   /* scene buffer and horizon line */
-const cv  = document.getElementById('cv');
-const ctx = cv.getContext('2d', { alpha:false });
-const img = ctx.createImageData(W, H);
-const buf = new Uint32Array(img.data.buffer);
+   Coordinates below are logical scene pixels (900x491, shown at 2x). */
 
-const rgb = (r,g,b) => (255<<24) | ((b&255)<<16) | ((g&255)<<8) | (r&255);
-const clamp = (v,a,b) => v<a?a:v>b?b:v;
-const lerp = (a,b,t) => a+(b-a)*t;
-/* smoothstep: 0 -> 1 with zero velocity at both ends, the easing the water moves on */
-const easeInOut = (x) => { const c = x<0?0:(x>1?1:x); return c*c*(3-2*c); };
+const W = 900, H = 491, S = 2;
+const MAX_SHIFT = 140;                       /* px of parallax at the edges */
+const FRAME_W = 1512, FRAME_H = 982;
 
-function px(x,y,c){ x|=0; y|=0; if(x<0||y<0||x>=W||y>=H) return; buf[y*W+x]=c; }
-function rect(x,y,w,h,c){
-  const x0=clamp(x|0,0,W), x1=clamp((x+w)|0,0,W), y0=clamp(y|0,0,H), y1=clamp((y+h)|0,0,H);
-  for(let j=y0;j<y1;j++){ const o=j*W; for(let i=x0;i<x1;i++) buf[o+i]=c; }
-}
-function hline(x,y,w,c){ rect(x,y,w,1,c); }
-function vline(x,y,h,c){ rect(x,y,1,h,c); }
-
-/* 5x7 bitmap font, rows as 5-bit numbers (bit4 = leftmost) */
-const GLY = {
- 'A':[14,17,17,31,17,17,17],'B':[30,17,17,30,17,17,30],'C':[14,17,16,16,16,17,14],
- 'D':[30,17,17,17,17,17,30],'E':[31,16,16,30,16,16,31],'F':[31,16,16,30,16,16,16],
- 'G':[14,17,16,23,17,17,15],'H':[17,17,17,31,17,17,17],'I':[31,4,4,4,4,4,31],
- 'J':[7,2,2,2,2,18,12],'K':[17,18,20,24,20,18,17],'L':[16,16,16,16,16,16,31],
- 'M':[17,27,21,21,17,17,17],'N':[17,25,21,19,17,17,17],'O':[14,17,17,17,17,17,14],
- 'P':[30,17,17,30,16,16,16],'Q':[14,17,17,17,21,18,13],'R':[30,17,17,30,20,18,17],
- 'S':[15,16,16,14,1,1,30],'T':[31,4,4,4,4,4,4],'U':[17,17,17,17,17,17,14],
- 'V':[17,17,17,17,17,10,4],'W':[17,17,17,21,21,27,17],'X':[17,17,10,4,10,17,17],
- 'Y':[17,17,10,4,4,4,4],'Z':[31,1,2,4,8,16,31],
- '0':[14,17,19,21,25,17,14],'1':[4,12,4,4,4,4,31],'2':[14,17,1,2,4,8,31],
- '3':[30,1,1,14,1,1,30],'4':[2,6,10,18,31,2,2],'5':[31,16,30,1,1,17,14],
- '6':[6,8,16,30,17,17,14],'7':[31,1,2,4,8,8,8],'8':[14,17,17,14,17,17,14],
- '9':[14,17,17,15,1,2,12],
- '.':[0,0,0,0,0,12,12],'-':[0,0,0,31,0,0,0],'/':[1,2,2,4,8,8,16],
- '&':[12,18,20,8,21,18,13],' ':[0,0,0,0,0,0,0]
+const ORDER = {
+  day:    ['sky', 'hill', 'water', 'bank', 'feluccas'],
+  sunset: ['sky', 'hill', 'water', 'bank', 'ship', 'feluccas'],
+  night:  ['sky', 'hill', 'water', 'bank', 'ship', 'feluccas']
 };
-function textW(s){ return s.length*6-1; }
-function text(s,x,y,c){
-  s = String(s).toUpperCase();
-  for(let i=0;i<s.length;i++){
-    const g = GLY[s[i]] || GLY['?'] || GLY[' '];
-    if(!g) continue;
-    for(let row=0;row<7;row++){
-      const bits = g[row];
-      for(let col=0;col<5;col++) if(bits & (16>>col)) px(x+i*6+col, y+row, c);
-    }
-  }
-}
+const DEPTH = { sky: 0.06, hill: 0.20, water: 0.46, bank: 0.32, ship: 0.58, feluccas: 0.78 };
 
-/* ---------- palette ---------- */
-const SKY_D = [[0,42,23,70],[.18,59,28,92],[.38,92,36,104],[.55,138,47,99],
-               [.70,184,71,79],[.82,221,112,64],[.92,245,155,75],[1,255,195,110]];
-const SKY_N = [[0,14,9,32],[.18,22,14,52],[.38,38,22,78],[.55,62,34,96],
-               [.70,88,44,96],[.82,112,58,86],[.92,140,74,70],[1,168,92,58]];
-const BAYER = [0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5];
-const bayer = (x,y) => BAYER[((y&3)<<2)|(x&3)];
-
-const skyCols = new Array(8), skyRowA = new Array(HOR), skyRowB = new Array(HOR), skyRowF = new Float32Array(HOR);
-
-function buildSky(n){
-  for(let i=0;i<8;i++){
-    const d=SKY_D[i], s=SKY_N[i];
-    skyCols[i] = rgb(lerp(d[1],s[1],n), lerp(d[2],s[2],n), lerp(d[3],s[3],n));
+/* Where the words print. The art agent measured these on the layers and gave them
+   in 1800x982 layer pixels; the framebuffer here is 900x491 and is blitted at 2x,
+   so every number below is the layer value halved. `baseline` is where the bottom
+   of the glyphs sits, `maxWidth` is how much cloth or hull is clear for text. */
+const TEXT = {
+  ship: { x: 460.8, baseline: 316, maxWidth: 291.4 },
+  sail: {
+    day:    { x: 204.6, baseline: 312.5, maxWidth: 49.2 },
+    sunset: { x: 765.6, baseline: 330.5, maxWidth: 29.2 },
+    night:  { x: 182.2, baseline: 321.5, maxWidth: 34.2 }
   }
-  for(let y=0;y<HOR;y++){
-    const t = y/(HOR-1)*7, i = Math.min(6, t|0), f = t-i;
-    skyRowA[y]=skyCols[i]; skyRowB[y]=skyCols[i+1]; skyRowF[y]=f;
-  }
-}
-function skyColorAt(y){
-  y = clamp(y|0,0,HOR-1);
-  return bayer(0,y)/16 < skyRowF[y] ? skyRowB[y] : skyRowA[y];
-}
-function paintSky(){
-  for(let y=0;y<HOR;y++){
-    const a=skyRowA[y], b=skyRowB[y], f=skyRowF[y], o=y*W;
-    if(f<=0){ for(let x=0;x<W;x++) buf[o+x]=a; continue; }
-    for(let x=0;x<W;x++) buf[o+x] = (BAYER[((y&3)<<2)|(x&3)]/16 < f) ? b : a;
-  }
-}
-
-/* ---------- sun ---------- */
-function drawSun(n, t){
-  const sx = SUN_X, sy = 72 + n*26;
-  const glow = rgb(lerp(255,150,n), lerp(170,80,n), lerp(96,70,n));
-  const core = rgb(lerp(255,220,n), lerp(232,170,n), lerp(168,120,n));
-  for(let dy=-14;dy<=14;dy++){
-    for(let dx=-16;dx<=16;dx++){
-      const d = Math.sqrt(dx*dx + dy*dy*1.1);
-      const y = sy+dy, x = sx+dx;
-      if(d<9.2) px(x,y,core);
-      else if(d<11 && bayer(x,y)/16 < 0.55) px(x,y,glow);
-      else if(d<13.5 && bayer(x,y)/16 < 0.28) px(x,y,glow);
-    }
-  }
-}
-
-/* ---------- stars ---------- */
-const STARS = [];
-(function(){
-  let s = 12345;
-  const rnd = () => (s = (s*1103515245+12345) & 0x7fffffff) / 0x7fffffff;
-  for(let i=0;i<54;i++) STARS.push({x: rnd()*W, y: rnd()*(HOR-26), p: rnd()*6.283, b: 0.5+rnd()*0.5});
-})();
-function drawStars(n, t){
-  if(n<0.04) return;
-  for(const s of STARS){
-    const tw = 0.6 + 0.4*Math.sin(t*0.55 + s.p);
-    const a = n * s.b * tw;
-    if(a < 0.12) continue;
-    if(bayer(s.x|0, s.y|0)/16 < a*1.25) px(s.x, s.y, rgb(255,246,220));
-  }
-}
-
-/* ---------- thin sunset clouds ---------- */
-const CLOUDS = [
-  {x: 30, y: 34, w: 54, h: 3, v: 0.34}, {x: 120, y: 52, w: 40, h: 2, v: 0.25},
-  {x: 210, y: 26, w: 62, h: 3, v: 1.4}, {x: 250, y: 60, w: 34, h: 2, v: 0.6},
-  {x: 66, y: 68, w: 30, h: 2, v: 0.9}
-];
-function drawClouds(n, t){
-  for(let i=0;i<CLOUDS.length;i++){
-    const c = CLOUDS[i];
-    const x = ((c.x + t*c.v) % (W+90)) - 45;
-    const col = rgb(lerp(232,120,n), lerp(128,80,n), lerp(104,86,n));
-    for(let dy=0; dy<c.h; dy++){
-      const w = Math.round(c.w * (1 - dy*0.22));
-      hline(Math.round(x - w/2 + dy*3), c.y+dy, w, col);
-    }
-  }
-}
-
-/* ---------- Nile water ---------- */
-function paintWater(n, t){
-  const hz = skyColorAt(HOR-1);
-  const hr = hz&255, hg = (hz>>8)&255, hb = (hz>>16)&255;
-  const tR = lerp(hr,86,0.74), tG = lerp(hg,150,0.80), tB = lerp(hb,158,0.76);
-  const dR = 15, dG = 42, dB = 60;
-  for(let y=HOR;y<H;y++){
-    const k = Math.pow((y-HOR)/(H-HOR), 0.72);
-    const r = lerp(tR,dR,k), g = lerp(tG,dG,k), b = lerp(tB,dB,k);
-    const c1 = rgb(r,g,b), c2 = rgb(r*1.09+4, g*1.09+3, b*1.1+7);
-    const o = y*W, f = 0.16 + 0.14*Math.sin(y*1.9);
-    for(let x=0;x<W;x++) buf[o+x] = (BAYER[((y&3)<<2)|(x&3)]/16 < f) ? c2 : c1;
-  }
-  /* Drifting highlights. Each dash rides a slow swell and is eased in and out, so
-     the water gathers speed and settles instead of sliding at a constant rate and
-     jumping back to the other edge when it reaches one. */
-  for(let y=HOR+2;y<H;y++){
-    const h1 = Math.sin(y*12.9898+3.7)*43758.5453; const r1 = h1-Math.floor(h1);
-    const count = (y-HOR) < 46 ? 1 + (y%2) : (y%3===0?1:0);
-    const depth = (y-HOR)/(H-HOR);
-    for(let i=0;i<count;i++){
-      const h2 = Math.sin(y*7.233+i*2.71)*24634.6345; const r2 = h2-Math.floor(h2);
-      const len = 2 + Math.floor(r2*7);
-      /* a long swell plus a shorter ripple, both eased, wider with depth so the
-         water near the viewer travels further than the water at the horizon */
-      const w1 = 0.055 + 0.012*i + depth*0.02;
-      const ph = r1*6.2832 + i*2.4 + y*0.19;
-      const swing = 4 + depth*9;
-      const swell = easeInOut(0.5 + 0.5*Math.sin(t*w1 + ph))*2 - 1;
-      const ripple = easeInOut(0.5 + 0.5*Math.sin(t*w1*2.3 + ph*1.9))*2 - 1;
-      const x = Math.round(6 + r1*(W-30) + swell*swing + ripple*swing*0.3);
-      /* Each glint keeps its own brightness instead of pulsing: the dither pattern
-         then travels with the dash, so the water glides rather than blinking. */
-      const a = 0.16 + 0.30*r2;
-      if(a < 0.12) continue;
-      const c = rgb(lerp(246,150,n), lerp(232,170,n), lerp(206,158,n));
-      if(bayer(y,x)/16 < a) hline(x, y, len, c);
-    }
-  }
-  /* sun path: short horizontal dashes, widest at the horizon */
-  for(let y=HOR; y<H; y++){
-    const k = (y-HOR)/(H-HOR);
-    const w = Math.max(2, (1-k)*(1-k)*22 + 2);
-    /* The dash pattern is fixed per row: it used to be hashed with the clock, so
-       every dash changed length on every frame and the reflection crawled like
-       static. It now breathes slowly instead. */
-    const hh = Math.sin(y*1.7 + 0.4)*4375.85; const r = hh-Math.floor(hh);
-    const breathe = 0.78 + 0.22*Math.sin(t*0.11 + y*0.27);
-    const len = Math.round(w*(0.45 + r*0.85)*breathe);
-    const cx = SUN_X + Math.sin(t*0.14)*3.4 + Math.sin(t*0.061+1.7)*1.5 + (r-0.5)*(6+k*16);
-    const x0 = Math.round(cx - len/2);
-    const c = rgb(lerp(255,206,n), lerp(226,166,n), lerp(172,138,n));
-    for(let x=x0; x<x0+len; x++)
-      if(bayer(x,y)/16 < 0.90 - k*0.62 - n*0.5) px(x,y,c);
-  }
-}
-
-/* ---------- Jabal Abu al-Hawa ridge ---------- */
-const RIDGE = new Float32Array(W);
-(function(){
-  let s = 20240117;
-  const rnd = () => (s = (s*1103515245+12345)&0x7fffffff)/0x7fffffff;
-  const hump = (x,a,b,h) => (x<a||x>b) ? 0 : Math.sin((x-a)/(b-a)*Math.PI)*h;
-  let prev = 88;
-  for(let x=0;x<W;x++){
-    const nz = (rnd()-0.5)*3.6;
-    const target = 92 - (hump(x,4,86,25) + hump(x,52,132,19) + hump(x,112,196,12)) + nz;
-    prev = (x===0) ? target : prev*0.66 + target*0.34;
-    RIDGE[x] = Math.round(prev/2)*2;
-  }
-})();
-
-function drawRidge(n){
-  const rock = rgb(lerp(46,24,n), lerp(42,24,n), lerp(78,58,n));
-  const rim  = rgb(lerp(172,98,n), lerp(96,58,n), lerp(88,70,n));
-  const face = rgb(lerp(62,32,n), lerp(56,32,n), lerp(94,70,n));
-  const dark = rgb(lerp(30,14,n), lerp(20,10,n), lerp(34,28,n));
-  for(let x=0;x<W;x++){
-    const top = Math.round(RIDGE[x]);
-    for(let y=top;y<HOR;y++){
-      let c = rock;
-      if(y <= top+1) c = rim;
-      else if(y < top+4 && (x%6)<3) c = face;
-      else if(((x*5+y*3)%37) === 0) c = dark;
-      px(x,y,c);
-    }
-    if(x%17===0 && top<HOR-8) px(x+2, top+4, dark);
-  }
-  for(let i=0;i<7;i++){
-    const x = 22 + i*15;
-    const y = Math.round(RIDGE[x]) + 6 + (i%3);
-    rect(x, y, 3, 4, dark);
-    px(x, y, face);
-  }
-}
-
-/* ---------- far bank + Nubian village ---------- */
-const HOUSES = [
-  {x:196,w:22,h:24,c:[128,168,162],dome:1,win:2},
-  {x:217,w:16,h:17,c:[214,196,168],dome:0,win:1},
-  {x:232,w:25,h:31,c:[104,132,158],dome:1,win:2},
-  {x:256,w:15,h:19,c:[196,142,96],dome:0,win:1},
-  {x:270,w:24,h:25,c:[132,170,160],dome:0,win:2},
-  {x:293,w:23,h:29,c:[214,196,168],dome:1,win:2}
-];
-function drawVillage(n, t){
-  const slope = x => 94 + Math.round((x-186)*0.03) + (((x*11)%13)<4?1:0);
-  const rock  = rgb(lerp(76,40,n), lerp(60,34,n), lerp(56,46,n));
-  const rockT = rgb(lerp(132,72,n), lerp(104,58,n), lerp(88,68,n));
-  const sand  = rgb(lerp(214,132,n), lerp(168,102,n), lerp(112,80,n));
-  const sandD = rgb(lerp(176,104,n), lerp(132,78,n), lerp(84,64,n));
-  const trim  = rgb(lerp(248,196,n), lerp(238,186,n), lerp(214,168,n));
-  const glow  = rgb(255, 208, 132);
-  const dark  = rgb(lerp(36,20,n),   lerp(26,14,n),   lerp(32,28,n));
-
-  /* sand bank + granite boulders at the waterline */
-  for(let x=186;x<W;x++){
-    const top = slope(x);
-    const bot = top + 17 - Math.max(0, Math.round((198-x)*1.7));
-    if(bot < top+2) continue;
-    rect(x, top-4, 1, bot-(top-4), sand);
-    px(x, top-4, sandD);
-    for(let i=5;i<bot-top-1;i++) if(bayer(x, top+i)/16 < 0.16 + i*0.025) px(x, top+i, sandD);
-    px(x, bot-1, sandD);
-    px(x, bot, rgb(lerp(96,54,n), lerp(72,42,n), lerp(56,44,n)));
-  }
-  for(let bx=186; bx<W; bx+=7){
-    const r = 2 + ((bx*7)%3);
-    const y = slope(bx)+1;
-    for(let dy=-r; dy<=r; dy++){
-      const w = Math.round(Math.sqrt(Math.max(0,r*r-dy*dy))*1.4);
-      rect(bx, y+dy, w, 1, rock);
-      if(dy===-r+1) px(bx+1, y+dy, rockT);
-    }
-  }
-  /* palm band in front of the houses */
-
-  /* back row: smaller, hazier, one terrace up */
-  const BACK = [
-    {x:199,w:21,h:14,c:[152,142,128]},
-    {x:223,w:17,h:17,c:[132,136,144]},
-    {x:245,w:23,h:13,c:[158,142,120]},
-    {x:271,w:19,h:16,c:[140,148,152]},
-    {x:295,w:21,h:14,c:[156,144,126]}
-  ];
-  for(const bk of BACK){
-    const base = slope(bk.x) - 13, top = base - bk.h;
-    const c  = rgb(lerp(bk.c[0],bk.c[0]*0.52,n), lerp(bk.c[1],bk.c[1]*0.52,n), lerp(bk.c[2],bk.c[2]*0.52,n));
-    rect(bk.x, top, bk.w, bk.h, c);
-    hline(bk.x-1, top, bk.w+2, rgb(lerp(198,112,n), lerp(186,106,n), lerp(166,98,n)));
-    rect(bk.x+3, top+4, 3, 4, dark);
-    rect(bk.x+12, top+4, 3, 4, dark);
-  }
-  for(let hi=0; hi<HOUSES.length; hi++){
-    const hs = HOUSES[hi];
-    const base = slope(hs.x) - 2;
-    const top = base - hs.h;
-    const c  = rgb(lerp(hs.c[0],hs.c[0]*0.52,n), lerp(hs.c[1],hs.c[1]*0.52,n), lerp(hs.c[2],hs.c[2]*0.52,n));
-    const cD = rgb(lerp(hs.c[0]*0.74,hs.c[0]*0.36,n), lerp(hs.c[1]*0.74,hs.c[1]*0.36,n), lerp(hs.c[2]*0.74,hs.c[2]*0.36,n));
-    rect(hs.x, top, hs.w, hs.h, c);
-    rect(hs.x+hs.w-4, top, 4, hs.h, cD);
-    hline(hs.x-1, top, hs.w+2, trim);
-    if(hi%2===0) hline(hs.x, top+Math.round(hs.h*0.42), hs.w, cD);
-    if(hs.dome){
-      const cx = hs.x + (hs.w>>1), cy = top-1, rr = Math.min(6, hs.w>>2);
-      for(let dy=0; dy<=rr; dy++){
-        const w = Math.round(Math.sqrt(Math.max(0, rr*rr - dy*dy)));
-        hline(cx-w, cy-dy, w*2+1, c);
-      }
-      px(cx, cy-rr-1, trim);
-    }
-    for(let k=0;k<hs.win;k++){
-      const wx = hs.x + 4 + k*8, wy = top + 6 + (k%2)*7;
-      const seed = hs.x*0.7 + k*2.3 + hi;
-      const lit = Math.sin(t*0.05 + seed*1.7) > (0.15 + (hi%3)*0.25);
-      rect(wx, wy, 3, 4, dark);
-      rect(wx, wy+1, 3, 2, lit ? glow : rgb(lerp(58,34,n), lerp(46,28,n), lerp(52,44,n)));
-    }
-    rect(hs.x + 2, base-8, 6, 10, dark);
-    rect(hs.x + 3, base-7, 4, 9, rgb(lerp(150,84,n), lerp(96,56,n), lerp(52,44,n)));
-  }
-  palm(196, slope(196)+2, 24, 0.4, n, t);
-  palm(244, slope(244)+2, 20, 2.1, n, t);
-  palm(300, slope(300)+2, 22, 4.0, n, t);
-  const shrub = rgb(lerp(22,12,n), lerp(58,30,n), lerp(44,34,n));
-  const shrubD= rgb(lerp(14,8,n),  lerp(38,20,n), lerp(32,26,n));
-  for(let x=188;x<W;x++){
-    const hh2 = 3 + ((x*7)%5) + (((x*13)%7)<3?2:0);
-    const yy = slope(x)+2;
-    for(let i=0;i<hh2;i++) if(bayer(x,yy-i)/16 < 0.85) px(x, yy-i, i>=hh2-2?shrub:shrubD);
-  }
-  /* low mud wall at the water's edge, broken in places, with steps down */
-  const wall  = rgb(lerp(150,86,n), lerp(114,66,n), lerp(80,58,n));
-  const wallT = rgb(lerp(184,104,n), lerp(144,82,n), lerp(100,70,n));
-  for(let x=190;x<W;x++){
-    if(((x*7)%13) > 9) continue;
-    const w0 = slope(x) - 1;
-    rect(x, w0, 1, 5, wall);
-    px(x, w0, wallT);
-  }
-  for(const sx of [216, 264, 308]){
-    for(let i=0;i<6;i++){
-      const y = slope(sx) + 3 + i;
-      const off = Math.round(i*0.8);
-      hline(sx-off, y, 8+i, rgb(lerp(202,116,n), lerp(162,94,n), lerp(114,80,n)));
-      px(sx-off, y, sandD);
-    }
-  }
-  drawFolks(n, t);
-}
-
-/* ---------- people on the bank ---------- */
-const FOLKS = [
-  {x0: 200, x1: 234, y: 107, sp: 0.34, off: 0,   door: 234, inside: 30},
-  {x0: 266, x1: 234, y: 108, sp: 0.26, off: 40,  door: 234, inside: 34},
-  {x0: 248, x1: 288, y: 109, sp: 0.30, off: 74,  door: 288, inside: 26},
-  {x0: 300, x1: 274, y: 108, sp: 0.24, off: 118, door: 274, inside: 38}
-];
-function drawFolks(n, t){
-  const body = rgb(lerp(44,24,n), lerp(30,17,n), lerp(34,28,n));
-  const rim  = rgb(lerp(206,120,n), lerp(140,80,n),  lerp(92,70,n));
-  for(let i=0;i<FOLKS.length;i++){
-    const f = FOLKS[i];
-    const dist = Math.abs(f.x1-f.x0);
-    const walk = dist / f.sp;
-    const cyc = walk + f.inside + 14;
-    const p = (t + f.off) % cyc;
-    let x, vis = true, bob = 0;
-    if(p < walk){
-      x = f.x0 + (f.x1-f.x0) * (p/walk);
-      bob = Math.sin(p*2.0) > 0 ? 0 : 1;
-    } else if(p < walk + f.inside){
-      vis = false; x = f.x1;
-    } else {
-      const q = (p - walk - f.inside)/14;
-      x = f.x1 + (f.x0-f.x1) * q;
-      bob = Math.sin(q*14) > 0 ? 0 : 1;
-    }
-    if(!vis) continue;
-    const X = Math.round(x), Y = Math.round(f.y) + bob;
-    const step = Math.sin(t*0.8 + i*2.0) > 0 ? 0 : 1;
-    px(X+1, Y-8, body);                     /* head */
-    rect(X, Y-7, 3, 1, body);               /* shoulders */
-    rect(X, Y-6, 3, 2, body);               /* torso */
-    px(X-1, Y-6, rim);                      /* sun on the leading edge */
-    px(X,   Y-4, body);                     /* legs, alternating */
-    px(X+2, Y-4, body);
-    px(X,   Y-3-step, body);
-    px(X+2, Y-3-(1-step), body);
-    px(X,   Y-2-step, body);
-    px(X+2, Y-2-(1-step), body);
-  }
-}
-
-/* 3x5 micro font for the tagline line */
-const G3 = {
- A:[2,5,7,5,5],B:[6,5,6,5,6],C:[3,4,4,4,3],D:[6,5,5,5,6],E:[7,4,6,4,7],F:[7,4,6,4,4],
- G:[3,4,5,5,3],H:[5,5,7,5,5],I:[7,2,2,2,7],J:[1,1,1,5,2],K:[5,5,6,5,5],L:[4,4,4,4,7],
- M:[5,7,7,5,5],N:[6,5,5,5,5],O:[2,5,5,5,2],P:[6,5,6,4,4],Q:[2,5,5,6,3],R:[6,5,6,5,5],
- S:[3,4,2,1,6],T:[7,2,2,2,2],U:[5,5,5,5,3],V:[5,5,5,5,2],W:[5,5,7,7,5],X:[5,5,2,5,5],
- Y:[5,5,2,2,2],Z:[7,1,2,4,7],'0':[7,5,5,5,7],'1':[2,6,2,2,7],'2':[6,1,2,4,7],
- '3':[6,1,2,1,6],'4':[5,5,7,1,1],'5':[7,4,6,1,6],'6':[3,4,6,5,2],'7':[7,1,2,2,2],
- '8':[2,5,2,5,2],'9':[2,5,3,1,6],'.':[0,0,0,0,2],'-':[0,0,7,0,0],' ':[0,0,0,0,0],
- '/':[1,1,2,4,4],'&':[2,5,2,5,3]
 };
-function text3(s,x,y,c){
-  s = String(s).toUpperCase();
-  for(let i=0;i<s.length;i++){
-    const g = G3[s[i]] || G3[' '];
-    for(let r=0;r<5;r++){ const b=g[r]; for(let k=0;k<3;k++) if(b&(4>>k)) px(x+i*4+k, y+r, c); }
-  }
-}
-const w3 = s => String(s).length*4-1;
 
-/* ---------- palms ---------- */
-function palm(x, baseY, h, ph, n, t){
-  const trunk  = rgb(lerp(80,40,n), lerp(54,30,n), lerp(40,32,n));
-  const trunkL = rgb(lerp(140,80,n), lerp(100,58,n), lerp(66,50,n));
-  const leaf   = rgb(lerp(44,22,n), lerp(120,62,n), lerp(88,68,n));
-  const leafD  = rgb(lerp(20,11,n), lerp(62,34,n), lerp(52,44,n));
-  const sway = Math.sin(t*0.55 + ph)*1.6;
-  let tx = x, ty = baseY;
-  for(let i=0;i<h;i++){
-    const u = i/h;
-    tx = x + Math.sin(u*1.3 + ph)*5*u;
-    ty = baseY - i;
-    rect(tx, ty, 2, 1, trunk);
-    if(i%3===0) px(tx, ty, trunkL);
-  }
-  const topX = Math.round(tx), topY = Math.round(ty);
-  for(let k=0;k<9;k++){
-    const spread = (k/8 - 0.5) * 2.3;
-    const ang = -Math.PI/2 + spread;
-    const len = 10 + 5*Math.cos(spread*0.9);
-    for(let i=1;i<=len;i++){
-      const u = i/len;
-      const fx = topX + Math.cos(ang)*i + sway*u*u;
-      const fy = topY + Math.sin(ang)*i + u*u*10;
-      px(fx, fy, u>0.42?leafD:leaf);
-      if(u<0.5) px(fx, fy+1, leafD);
-    }
-  }
-}
+/* Flat ink, no shadow and no outline, as measured. The last number is how much of
+   the ink reaches the cloth. */
+const INK = {
+  day:    { sail: [[0x7d, 0x6e, 0x52], 230] },
+  sunset: { sail: [[0x8a, 0x6a, 0x48], 224], ship: [[0xc9, 0xa8, 0x6a], 230] },
+  night:  { sail: [[0x6e, 0x7a, 0x92], 230], ship: [[0x8f, 0x8a, 0x7c], 204] }
+};
 
-/* ---------- Nile cruise ship ---------- */
-function drawShip(x, y, w, n, t){
-  const white = rgb(lerp(240,150,n), lerp(236,148,n), lerp(224,146,n));
-  const whiteD= rgb(lerp(198,120,n), lerp(194,118,n), lerp(186,118,n));
-  const hull  = rgb(lerp(52,28,n), lerp(44,26,n), lerp(50,42,n));
-  const red   = rgb(lerp(178,98,n), lerp(76,42,n), lerp(58,42,n));
-  const win   = rgb(lerp(92,54,n), lerp(80,48,n), lerp(92,64,n));
-  const glow  = rgb(255, 210, 140);
-  const rail  = rgb(lerp(180,110,n), lerp(170,106,n), lerp(160,102,n));
-  rect(x, y-3, w, 3, hull);
-  rect(x, y-4, w, 1, red);
-  rect(x+1, y-12, w-2, 8, white);
-  rect(x+1, y-19, w-2, 7, white);
-  rect(x+2, y-25, w-4, 6, white);
-  rect(x+1, y-12, w-2, 1, whiteD);
-  rect(x+1, y-19, w-2, 1, whiteD);
-  for(let i=0;i<Math.floor((w-10)/4);i++){
-    const wx = x+5+i*4;
-    const lit = Math.sin(t*0.03 + i*1.7 + x)*0.5 + 0.5 > 0.66;
-    if(wx < x+19 || wx > x+72) rect(wx, y-10, 2, 3, lit ? glow : win);
-    rect(wx, y-17, 2, 3, lit ? glow : win);
-    rect(wx, y-23, 2, 2, win);
-  }
-  rect(x+2, y-26, w-4, 1, rail);
-  for(let i=0;i<Math.floor((w-6)/3);i++) px(x+3+i*3, y-27, rail);
-  rect(x+Math.round(w*0.62), y-31, 12, 5, white);
-  rect(x+Math.round(w*0.62)+2, y-30, 3, 2, win);
-  for(let i=0;i<w;i+=2){
-    const k = Math.sin(i*0.7 + t*1.4);
-    if(k > 0.55) px(x+i, y+1+((i%3)), rgb(lerp(232,170,n), lerp(222,158,n), lerp(210,150,n)));
-  }
-  for(let dy=0; dy<10; dy++){
-    const ww = Math.round(w*(1-dy*0.06));
-    for(let i=0;i<ww;i++){
-      if(bayer(i,dy)/16 < 0.16*(1-dy/10)) px(x+2+i, y+2+dy, rgb(lerp(226,160,n), lerp(216,150,n), lerp(206,146,n)));
-    }
-  }
-  text3(SHIP_TEXT, x+23, y-10, rgb(lerp(78,42,n), lerp(62,34,n), lerp(56,44,n)));
-}
+const frame = document.getElementById('frame');
+let nodes = [];
+let current = null;
+let tx = 0, idle = 0;
+let words = { sail: '', ship: '' };
+let night = 0.4;
 
-/* ---------- felucca ---------- */
-/* The sail carries the words the user set, dyed into the cloth and clipped by the
-   sail's own edges, two lines of four characters at the art's 4 px pitch. */
-function drawSailText(tri){
-  const f = 0.45 + 0.20*NIGHT;
-  /* Six pixels above the logo spot: the sail is wider there, so four characters a
-     line clear its edges instead of being cut by them. */
-  const x0 = logoRect.x, y0 = logoRect.y - 6;
-  const lines = (typeof EYBSceneText !== 'undefined' && EYBSceneText)
-    ? EYBSceneText.sailLines(SAIL_TEXT)
-    : [String(SAIL_TEXT).slice(0, 4)];
-  for(let L=0; L<lines.length && L<2; L++){
-    const str = lines[L], ly = y0 + L*7;
-    const lx = x0 + Math.round((17 - w3(str))/2);
-    for(let i=0;i<str.length;i++){
-      const g = G3[str[i]] || G3[' '];
-      for(let r=0;r<5;r++){ const bits=g[r];
-        for(let k=0;k<3;k++) if(bits&(4>>k)){
-          const xx = lx+i*4+k, yy = ly+r;
-          if(inTri(xx, yy, tri[0], tri[1], tri[2])) dyePx(xx, yy, f);
-        }
+/* ---------- the words ---------- */
+
+/* The app's 3x5 font, one framebuffer pixel per font pixel: five fb px tall, which
+   is ten layer px, inside every cap the art allows. Words are cut to the width the
+   surface actually has, on a word boundary, never squeezed. */
+function drawLine(fb, text, centreX, baseline, maxWidth, ink, alpha) {
+  const font = window.EYBMicroFont;
+  if (!font || !text) return;
+  let line = text;
+  const room = Math.floor((maxWidth + 1) / 4);
+  if (line.length > room) {
+    line = window.EYBSceneText ? window.EYBSceneText.clean(line, room) : line.slice(0, room);
+  }
+  const w = font.width(line);
+  const x0 = Math.round(centreX - w / 2);
+  const y0 = Math.round(baseline - 5);
+  for (let i = 0; i < line.length; i++) {
+    const glyph = font.GLYPHS[line[i]] || font.GLYPHS[' '];
+    for (let r = 0; r < 5; r++) {
+      const bits = glyph[r];
+      for (let k = 0; k < 3; k++) {
+        if (bits & (4 >> k)) fb.px(x0 + i * 4 + k, y0 + r, ink, alpha);
       }
     }
   }
 }
 
-function dyePx(x, y, f){
-  x|=0; y|=0; if(x<0||y<0||x>=W||y>=H) return;
-  const i = y*W+x, v = buf[i];
-  const r = v&255, g = (v>>8)&255, b = (v>>16)&255;
-  buf[i] = rgb(Math.round(r*f), Math.round(g*f), Math.round(b*f));
+function stampSail(fb, set) {
+  const ink = (INK[set] || INK.sunset).sail;
+  const spot = (TEXT.sail[set] || TEXT.sail.sunset);
+  if (!ink || !spot || !words.sail) return;
+  const lines = window.EYBSceneText ? window.EYBSceneText.sailLines(words.sail) : [words.sail];
+  const shown = lines.slice(0, 2);
+  const top = spot.baseline - (shown.length > 1 ? 7 : 0);
+  shown.forEach(function (line, i) {
+    drawLine(fb, line, spot.x, top + i * 7, spot.maxWidth, ink[0], ink[1]);
+  });
 }
-function inTri(px_, py_, a, b, c){
-  const d1 = (px_-b[0])*(a[1]-b[1]) - (a[0]-b[0])*(py_-b[1]);
-  const d2 = (px_-c[0])*(b[1]-c[1]) - (b[0]-c[0])*(py_-c[1]);
-  const d3 = (px_-a[0])*(c[1]-a[1]) - (c[0]-a[0])*(py_-a[1]);
-  const neg = (d1<0)||(d2<0)||(d3<0), pos = (d1>0)||(d2>0)||(d3>0);
-  return !(neg && pos);
+
+function stampShip(fb, set) {
+  const ink = (INK[set] || INK.sunset).ship;
+  if (!ink || !words.ship) return;
+  drawLine(fb, words.ship, TEXT.ship.x, TEXT.ship.baseline, TEXT.ship.maxWidth, ink[0], ink[1]);
 }
-function drawLogo(tri){
-  /* fallback when logo.png is missing: same wordmark, dyed into the cloth */
-  const f = 0.45 + 0.20*NIGHT;
-  const x0 = logoRect.x, y0 = logoRect.y;
-  const lines = [['EYB', y0], ['TECH', y0+6]];
-  for(let L=0; L<lines.length; L++){
-    const str = lines[L][0], ly = lines[L][1];
-    const lx = x0 + Math.round((17 - w3(str))/2);
-    for(let i=0;i<str.length;i++){
-      const g = G3[str[i]] || G3[' '];
-      for(let r=0;r<5;r++){ const bits=g[r];
-        for(let k=0;k<3;k++) if(bits&(4>>k)){
-          const xx = lx+i*4+k, yy = ly+r;
-          if(inTri(xx, yy, tri[0], tri[1], tri[2])) dyePx(xx, yy, f);
-        }
-      }
-    }
+
+/* ---------- the layer stack ---------- */
+
+function setFor(n) {
+  if (n < 0.28) return 'day';
+  if (n < 0.62) return 'sunset';
+  return 'night';
+}
+
+function build(set) {
+  nodes.forEach(function (n) { if (n.cv.parentNode) n.cv.parentNode.removeChild(n.cv); });
+  nodes = [];
+  current = set;
+  const order = ORDER[set] || ORDER.sunset;
+  order.forEach(function (name) {
+    if (!Aswan.hasLayer(name, set)) return;
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    cv.className = 'layer';
+    const cx = cv.getContext('2d');
+    cx.imageSmoothingEnabled = false;
+    const fb = Aswan.drawLayer(name, set, 0);
+    if (name === 'ship') stampShip(fb, set);
+    if (name === 'feluccas') stampSail(fb, set);
+    fb.blit(cx);
+    frame.appendChild(cv);
+    nodes.push({ name: name, depth: DEPTH[name] || 0.3, cv: cv });
+  });
+  apply();
+}
+
+function apply() {
+  const x = tx + Math.sin(idle * 0.00023) * 0.35;
+  for (const n of nodes) {
+    n.cv.style.transform = 'translate3d(' + (x * n.depth * MAX_SHIFT).toFixed(2) + 'px,0,0)';
   }
 }
 
-/* ---------- felucca ---------- */
-function drawFelucca(cx, hullY, s, t){
-  const n = NIGHT;
-  const sail   = rgb(lerp(246,152,n), lerp(236,144,n), lerp(212,134,n));
-  const sailSh = rgb(lerp(196,108,n), lerp(182,100,n), lerp(160,96,n));
-  const sailMid= rgb(lerp(222,130,n), lerp(206,122,n), lerp(178,114,n));
-  const sailHi = rgb(lerp(255,176,n), lerp(228,166,n), lerp(228,154,n));
-  const wood   = rgb(lerp(70,38,n),  lerp(44,26,n),  lerp(30,24,n));
-  const woodHi = rgb(lerp(126,72,n), lerp(88,52,n),  lerp(52,42,n));
-  const mast   = rgb(lerp(46,24,n),  lerp(32,18,n),  lerp(26,20,n));
-  const apexX = Math.round(cx + 3*s), topY = Math.round(hullY - 96*s);
-  const botY  = Math.round(hullY - 4*s);
-  const leftX = Math.round(cx - 11*s), rightX = Math.round(cx + 34*s);
-  const clewY = Math.round(botY - 6*s);
-  const hgt = botY - topY;
-  vline(apexX, topY, botY-topY+3, mast);
-  for(let y=topY; y<=botY; y++){
-    const f = (y-topY)/hgt;
-    const lx = Math.round(apexX + (leftX-apexX)*f + Math.sin(f*Math.PI)*1.2*s);
-    let rx;
-    if(y <= clewY){
-      const g = (y-topY)/(clewY-topY);
-      rx = Math.round(apexX + (rightX-apexX)*g + Math.sin(g*Math.PI)*3.2*s);
-    } else {
-      rx = Math.round(rightX - (y-clewY)*1.6);
-    }
-    const wdt = Math.max(1, rx-lx);
-    for(let x=lx; x<=rx; x++){
-      const u = (x-lx)/wdt;
-      px(x, y, u<0.2 ? sailSh : u<0.42 ? sailMid : u>0.88 ? sailHi : sail);
-    }
-    if((y-topY) % 17 === 6){ sailSeams.push(y); for(let x=lx+2; x<rx-1; x++) if(bayer(x,y)/16<0.6) px(x, y, sailSh); }
-  }
-  for(let i2=0;i2<hgt;i2++){
-    const f = i2/hgt;
-    px(apexX + (leftX-apexX)*f + Math.sin(f*Math.PI)*1.2*s, topY+i2, mast);
-  }
-  hline(leftX, botY, rightX-leftX, mast);
-  /* the mark is dyed into the canvas, clipped by the sail's own edges */
-  logoRect = {x: Math.round(cx - 1.0*s), y: Math.round(topY + hgt*0.66)};
-  logoClip = [[apexX,topY],[leftX,botY],[rightX,clewY]];
-  const hw = Math.round(17*s), hh = Math.round(4.5*s);
-  for(let x=-hw; x<=hw; x++){
-    const u = (x+hw)/(2*hw);
-    const depth = Math.max(1, Math.round(Math.sin(Math.PI*u)*hh));
-    const px0 = Math.round(cx+x);
-    const top = hullY - Math.round(Math.sin(Math.PI*u)*1.2);
-    rect(px0, top, 1, depth, wood);
-    px(px0, top, woodHi);
-    px(px0, top+depth-1, mast);
-  }
-  px(apexX+1, topY-2, rgb(206,58,58)); px(apexX+2, topY-2, rgb(206,58,58));
+/* ---------- fit the frame to the display, never letterboxed ---------- */
+
+function fit() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const scale = Math.max(vw / FRAME_W, vh / FRAME_H);
+  frame.style.transform = 'translate(-50%, -50%) scale(' + scale.toFixed(4) + ')';
 }
 
-/* ---------- birds ---------- */
-const FLOCK = [];
-(function(){
-  let s = 424242;
-  const rnd = () => (s = (s*1103515245+12345)&0x7fffffff)/0x7fffffff;
-  for(let i=0;i<8;i++) FLOCK.push({o: i*0.11 + rnd()*0.03, y: (rnd()-0.5)*16, f: 0.7+rnd()*0.6});
-})();
-function drawBirds(n, t){
-  const col = rgb(lerp(38,20,n), lerp(26,16,n), lerp(40,34,n));
-  for(const b of FLOCK){
-    const p = ((t*0.011 + b.o) % 1.35) - 0.2;
-    const x = Math.round(-30 + p*400);
-    const y = Math.round(44 + b.y + Math.sin(p*3.4)*10);
-    const flap = Math.sin(t*4.2*b.f + b.o*20) > 0;
-    px(x, y, col);
-    px(x-1, y - (flap?1:0), col); px(x+1, y - (flap?1:0), col);
-    if(flap){ px(x-2, y-1, col); px(x+2, y-1, col); }
-  }
-}
+/* ---------- the app ---------- */
 
-/* ---------- foreground rocks and palms ---------- */
-const BOULDERS = [
-  {x:24,  y:150, r:14, w:1.5},
-  {x:52,  y:166, r:8,  w:1.3},
-  {x:278, y:182, r:19, w:1.6},
-  {x:236, y:192, r:11, w:1.2},
-  {x:200, y:126, r:5,  w:1.2}
-];
-function drawBoulders(n, t){
-  const dark = rgb(lerp(62,32,n), lerp(48,26,n), lerp(46,38,n));
-  const mid  = rgb(lerp(96,48,n), lerp(70,38,n), lerp(62,50,n));
-  const rim  = rgb(lerp(206,110,n), lerp(126,74,n), lerp(104,80,n));
-  for(const b of BOULDERS){
-    const r = b.r, ry = Math.round(r*0.8);
-    for(let dy=-ry; dy<=Math.round(ry*0.45); dy++){
-      const w = Math.round(Math.sqrt(Math.max(0, 1 - (dy/ry)*(dy/ry)))*r*b.w);
-      const y = b.y + dy;
-      for(let x=b.x-w; x<=b.x+w; x++){
-        const u = (x-(b.x-w))/(2*w+1);
-        px(x, y, u>0.72 ? mid : dark);
-      }
-      if(dy > -ry*0.55 && dy < -ry*0.15) px(b.x+w, y, rim);
-      if(dy === -ry+1) hline(b.x-w+2, y, Math.max(1,w*2-4), mid);
-    }
-    const wl = rgb(lerp(255,190,n), lerp(208,150,n), lerp(168,140,n));
-    for(let i=0;i<2;i++){
-      const yy = b.y + Math.round(ry*0.5) + i*3;
-      const ww = Math.round(r*b.w*(0.55 - i*0.12));
-      hline(b.x-ww-4, yy, 4+i, wl);
-      hline(b.x+ww+1, yy, 4+i, wl);
-    }
-  }
-}
-function palmS(x, baseY, h, ph, t){
-  const trunk = rgb(28,18,26), leaf = rgb(26,32,36), leafD = rgb(18,22,28);
-  const sway = Math.sin(t*0.55 + ph)*1.6;
-  let tx = x, ty = baseY;
-  for(let i=0;i<h;i++){
-    const u = i/h;
-    tx = x + Math.sin(u*1.3 + ph)*5*u;
-    ty = baseY - i;
-    rect(tx, ty, 2, 1, trunk);
-  }
-  const topX = Math.round(tx), topY = Math.round(ty);
-  for(let k=0;k<8;k++){
-    const spread = (k/7 - 0.5) * 2.1;
-    const ang = -Math.PI/2 + spread;
-    const len = 9 + 4*Math.cos(spread*0.9);
-    for(let i=1;i<=len;i++){
-      const u = i/len;
-      px(topX + Math.cos(ang)*i + sway*u*u, topY + Math.sin(ang)*i + u*u*9, u>0.42?leafD:leaf);
-    }
-  }
-}
-function frond(x, y, sc, ph, n, t){
-  const leaf = rgb(lerp(26,14,n), lerp(62,34,n), lerp(52,44,n));
-  const leafD= rgb(lerp(16,10,n), lerp(40,24,n), lerp(36,32,n));
-  for(let k=0;k<5;k++){
-    const ang = -Math.PI/2 - 0.5 + k*0.32 + Math.sin(t*0.5+ph+k)*0.04;
-    const len = (26 + k*4)*sc;
-    for(let i=1;i<=len;i++){
-      const u = i/len;
-      const dx = Math.cos(ang)*i, dy = Math.sin(ang)*i + u*u*10;
-      px(x+dx, y+dy, u>0.5?leafD:leaf);
-      if(i<len*0.5) px(x+dx, y+dy+1, leafD);
-    }
-  }
-}
+const scene = EYBScene.start({ fps: 30 });
 
-/* ---------- frame ---------- */
-let NIGHT = 0;
-function render(t){
-  buildSky(NIGHT);
-  paintSky();
-  drawStars(NIGHT, t);
-  drawClouds(NIGHT, t);
-  drawSun(NIGHT, t);
-  drawRidge(NIGHT);
-  paintWater(NIGHT, t);
-  drawVillage(NIGHT, t);
-  drawShip(8, 112, 92, NIGHT, t);
-  const drift = Math.sin(t*0.045)*7;
-  drawFelucca(118 + drift*0.5, 132 + Math.sin(t*0.7)*0.5, 0.46, t);
-  drawFelucca(288 - drift*0.6, 150 + Math.sin(t*0.55+1.2)*0.6, 0.30, t);
-  sailSeams = [];
-  drawFelucca(228 + drift*0.8, 176 + Math.sin(t*0.5)*0.8, 0.70, t);
-  /* Words on the sail replace the logo image; an empty sail text brings the image
-     back, so the mark is never simply gone. */
-  if(SAIL_TEXT){ if(logoClip) drawSailText(logoClip); }
-  else if(!logoCanvas && logoClip) drawLogo(logoClip);
-  drawBirds(NIGHT, t);
-  ctx.putImageData(img, 0, 0);
-  if(logoRect && !SAIL_TEXT){
-    lg.style.left = (logoRect.x/W*100) + '%';
-    lg.style.top  = (logoRect.y/H*100) + '%';
-    lg.style.width  = (LOGO_W/W*100) + '%';
-    lg.style.height = (LOGO_H/H*100) + '%';
-    lg.style.display = 'block';
-    if(logoClip){
-      const pts = logoClip.map(function(q){
-        return (((q[0]-logoRect.x)/LOGO_W)*100).toFixed(1) + '% ' + (((q[1]-logoRect.y)/LOGO_H)*100).toFixed(1) + '%';
-      }).join(',');
-      lg.style.clipPath = 'polygon(' + pts + ')';
-    } else {
-      lg.style.clipPath = 'none';
-    }
-  } else {
-    lg.style.display = 'none';
-  }
-  logoRect = null; logoClip = null;
-}
-
-/* ---------- logo ---------- */
-const LOGO_W = 17, LOGO_H = 8.7;
-const lg = document.getElementById('lg');
-let logoCanvas = null;
-let logoRect = null;
-let logoClip = null;
-let sailSeams = [];
-(function loadLogo(){
-  lg.onload = function(){
-    logoCanvas = lg;
-    if(FREEZE !== null) render(FREEZE);
-  };
-  lg.onerror = function(){ logoCanvas = null; lg.style.display = 'none'; };
-  lg.src = LOGO_FILE;
-})();
-
-/* ---------- sun, scaling, timing, power ---------- */
-const QS = new URLSearchParams(location.search);
-const FREEZE = QS.has('t') ? (parseFloat(QS.get('t')) || 0) : null;
-
-/* SUN_X is where the sun sits across the 320-wide art: 128 at sunrise (east),
-   224 at sunset (west). NIGHT is 0 in full day and 1 in full night. Both come
-   from the real sun, so the scene is golden at the real golden hour. */
-let SUN_X = 182;
-let loop = null;
-let fitted = null;
-
-const scene = EYBScene.start({ fps: FPS });
 scene.onUpdate(function (s) {
-  const words = s && s.sceneText;
-  if (words) { SAIL_TEXT = words.sail || ''; SHIP_TEXT = words.ship || TAGLINE; }
   const sun = (s && s.sun) || {};
-  if (typeof sun.night === 'number') NIGHT = sun.night;
-  const across = typeof sun.across === 'number' ? sun.across : 0.5;
-  SUN_X = Math.round(128 + 96 * across);
-  if (loop) loop.setFps(scene.fps());
-  if (FREEZE !== null) render(FREEZE);
+  if (typeof sun.night === 'number') night = sun.night;
+  if (s && s.sceneText) {
+    const changed = s.sceneText.sail !== words.sail || s.sceneText.ship !== words.ship;
+    words = { sail: s.sceneText.sail || '', ship: s.sceneText.ship || '' };
+    if (changed) build(setFor(night));
+  }
+  const want = setFor(night);
+  if (want !== current) build(want);
 });
 
-const wrap = document.getElementById('wrap');
-fitted = EYBPixel.fit({ canvas: cv, wrap: wrap, W: W, H: H, topBias: 58, bottomBias: 20 });
-
-function frame(t) {
-  const dpr = window.devicePixelRatio || 1;
-  if (dpr !== fitted.dpr) fitted.apply();   /* window moved to another display */
-  render(t);
-}
-
-loop = EYBPixel.loop({ render: frame, fps: FPS, frozenAt: FREEZE || 0 });
-
-document.addEventListener('visibilitychange', function () {
-  if (document.hidden) loop.stop(); else loop.start();
+scene.onPointer(function (p) {
+  if (!p) return;
+  tx = Math.max(-1, Math.min(1, (p.x - 0.5) * 2));
+  apply();
 });
 
-if (FREEZE !== null) { render(FREEZE); }
-else { render(0); loop.start(); }
+/* A slow drift so the scene breathes when the pointer is still. */
+setInterval(function () { idle += 16; if (nodes.length) apply(); }, 250);
+
+window.addEventListener('resize', fit);
+fit();
+build('sunset');
 </script>
 </body>
 </html>

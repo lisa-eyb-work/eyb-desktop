@@ -1,0 +1,129 @@
+{
+  "canvas": {
+    "window": [
+      1512,
+      982
+    ],
+    "layer": [
+      1800,
+      982
+    ],
+    "bleed_px": 144,
+    "logical": [
+      900,
+      491
+    ],
+    "scale": 2
+  },
+  "scenes": {
+    "day": {
+      "layers": [
+        "sky",
+        "hill",
+        "water",
+        "bank",
+        "feluccas"
+      ],
+      "parallax_depth": {
+        "sky": 0.06,
+        "hill": 0.2,
+        "water": 0.46,
+        "bank": 0.32,
+        "feluccas": 0.78
+      },
+      "preview": "previews/aswan-day-1512x982.png",
+      "html": "aswan-day.html"
+    },
+    "sunset": {
+      "layers": [
+        "sky",
+        "hill",
+        "water",
+        "bank",
+        "feluccas",
+        "ship"
+      ],
+      "parallax_depth": {
+        "sky": 0.06,
+        "hill": 0.2,
+        "water": 0.46,
+        "bank": 0.32,
+        "feluccas": 0.78,
+        "ship": 0.58
+      },
+      "preview": "previews/aswan-sunset-1512x982.png",
+      "html": "aswan-sunset.html"
+    },
+    "night": {
+      "layers": [
+        "sky",
+        "hill",
+        "water",
+        "bank",
+        "feluccas",
+        "ship"
+      ],
+      "parallax_depth": {
+        "sky": 0.06,
+        "hill": 0.2,
+        "water": 0.46,
+        "bank": 0.32,
+        "feluccas": 0.78,
+        "ship": 0.58
+      },
+      "preview": "previews/aswan-night-1512x982.png",
+      "html": "aswan-night.html"
+    }
+  },
+  "sprites": {
+    "idle": {
+      "file": "sprites/aswan-fisher-idle.png",
+      "size": [
+        94,
+        104
+      ],
+      "anchor_px": [
+        18,
+        98
+      ],
+      "scale": 2
+    },
+    "wring": {
+      "file": "sprites/aswan-fisher-wring.png",
+      "size": [
+        54,
+        104
+      ],
+      "anchor_px": [
+        22,
+        98
+      ],
+      "scale": 2
+    },
+    "swim": {
+      "file": "sprites/aswan-fisher-swim.png",
+      "size": [
+        98,
+        40
+      ],
+      "anchor_px": [
+        58,
+        18
+      ],
+      "scale": 2
+    },
+    "fish": {
+      "file": "sprites/aswan-fish-jump.png",
+      "size": [
+        70,
+        50
+      ],
+      "anchor_px": [
+        40,
+        30
+      ],
+      "scale": 2
+    },
+    "_note": "anchors are in image pixels of the trimmed PNG: for idle/wring it is the point between the feet, for swim the middle of the body, for the fish its middle. Draw at 1x or 2x with image-rendering: pixelated."
+  }
+}
