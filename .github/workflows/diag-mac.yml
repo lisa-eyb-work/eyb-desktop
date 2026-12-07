@@ -51,6 +51,7 @@ jobs:
           ASAR="/tmp/pkg/EYB Desktop-darwin-x64/EYB Desktop.app/Contents/Resources/app.asar"
           ls -la "$ASAR"
           npx electron scripts/diag-asar.js "$ASAR" 2>&1 | tee -a /tmp/diag/log.txt
+          node scripts/diag-asar-files.js "$ASAR" 2>&1 | tee -a /tmp/diag/log.txt
           cp "/tmp/pkg/EYB Desktop-darwin-x64/EYB Desktop.app/Contents/Info.plist" /tmp/diag/packaged-Info.plist
           /usr/libexec/PlistBuddy -c 'Print :LSUIElement' /tmp/diag/packaged-Info.plist | tee -a /tmp/diag/log.txt
       - uses: actions/upload-artifact@v4
