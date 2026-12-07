@@ -18,6 +18,16 @@ jobs:
         run: |
           mkdir -p /tmp/diag
           npx electron scripts/diag-mac.js /tmp/diag 2>&1 | tee /tmp/diag/log.txt
+      - name: Package the app, then probe the icon inside app.asar
+        run: |
+          npx electron-packager . "EYB Desktop" --platform=darwin --arch=x64 \
+            --app-bundle-id=com.eybtech.desktop --extend-info=build/Info.plist \
+            --out=/tmp/pkg --overwrite 2>&1 | tail -3
+          ASAR="/tmp/pkg/EYB Desktop-darwin-x64/EYB Desktop.app/Contents/Resources/app.asar"
+          ls -la "$ASAR"
+          npx electron scripts/diag-asar.js "$ASAR" 2>&1 | tee -a /tmp/diag/log.txt
+          cp "/tmp/pkg/EYB Desktop-darwin-x64/EYB Desktop.app/Contents/Info.plist" /tmp/diag/packaged-Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :LSUIElement' /tmp/diag/packaged-Info.plist | tee -a /tmp/diag/log.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
