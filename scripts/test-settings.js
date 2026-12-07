@@ -166,19 +166,16 @@ const site = links.WEBSITE.replace(/^https?:\/\//i, '').toUpperCase();
 check('the hull prints the company site', text.resolve({}).ship === site, text.resolve({}).ship);
 check('the sail keeps its two words', text.resolve({}).sail === 'EYB TECH');
 
-/* The art agent's reference stills belong in the repo, not in his download. */
-const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'build-mac.yml'), 'utf8');
+/* The art agent's reference stills are not part of the app: they were deleted
+   rather than ignored, so the bundle cannot carry them and no packaging flag has
+   to be right. */
 const previews = ['aswan-day-1512x982.png', 'aswan-sunset-1512x982.png', 'aswan-night-1512x982.png'];
-const ignoreOf = (src) => (src.match(/--ignore='([^']+)'/) || [])[1];
-const macIgnore = ignoreOf(pkg.scripts['package:mac']);
-check('the packager drops the reference stills',
-  !!macIgnore && previews.every((f) => new RegExp(macIgnore).test('/scenes/aswan/' + f)
-    && new RegExp(macIgnore).test('scenes/aswan/' + f)), macIgnore || 'none');
-check('the windows package drops them too', ignoreOf(pkg.scripts['package:win']) === macIgnore);
-check('the release build drops them too', ignoreOf(workflow) === macIgnore);
-check('the reference stills stay in the repo',
-  previews.every((f) => fs.existsSync(path.join(__dirname, '..', 'scenes', 'aswan', f))));
+const sceneDir = path.join(__dirname, '..', 'scenes', 'aswan');
+const shipped = fs.readdirSync(sceneDir).filter((f) => /-1512x982\.png$/.test(f));
+check('no reference stills sit in the scene folder', shipped.length === 0, shipped.join(','));
+check('none of them came back by another name', previews.every((f) => !fs.existsSync(path.join(sceneDir, f))));
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+check('no packaging flag is needed for them', !/--ignore/.test(pkg.scripts['package:mac'] + pkg.scripts['package:win']));
 const appMain = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'app.js'), 'utf8');
 check('the site opens through the main process',
   /eyb:open-website/.test(appMain) && /links\.WEBSITE/.test(appMain));

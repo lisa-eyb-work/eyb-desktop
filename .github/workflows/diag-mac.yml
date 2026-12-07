@@ -47,8 +47,7 @@ jobs:
         run: |
           npx electron-packager . "EYB Desktop" --platform=darwin --arch=x64 \
             --app-bundle-id=com.eybtech.desktop --extend-info=build/Info.plist \
-            --out=/tmp/pkg --overwrite \
-            --ignore='aswan-(day|sunset|night)-1512x982\.png$' 2>&1 | tail -3
+            --out=/tmp/pkg --overwrite \ 2>&1 | tail -3
           ASAR="/tmp/pkg/EYB Desktop-darwin-x64/EYB Desktop.app/Contents/Resources/app.asar"
           ls -la "$ASAR"
           npx electron scripts/diag-asar.js "$ASAR" 2>&1 | tee -a /tmp/diag/log.txt
