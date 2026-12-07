@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EYB Desktop - pixel wallpaper that follows the sun</title>
+<meta name="description" content="Animated pixel-art desktop wallpaper and widgets for macOS. Scenes follow the real sun. Free and open source under the AGPL.">
+<style>
+  @font-face { font-family: 'Silkscreen'; src: url('fonts/Silkscreen-Regular.ttf') format('truetype'); font-display: swap; }
+  :root {
+    --ink: #0a0714;
+    --panel: #0b0e2e;
+    --line: #2a2f63;
+    --text: #cfd3f5;
+    --dim: #8f96d6;
+    --teal: #35d6b8;
+    --amber: #f0a94a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--ink); color: var(--text); }
+  body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  .pixel { font-family: 'Silkscreen', ui-monospace, Menlo, monospace; -webkit-font-smoothing: none; }
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header { border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  header .brand { font-family: 'Silkscreen', monospace; font-size: 15px; letter-spacing: 1px; color: #fff; }
+  header nav a { margin-left: 20px; font-size: 14px; color: var(--dim); }
+  .hero { padding: 72px 0 56px; }
+  h1 { font-family: 'Silkscreen', monospace; font-size: 40px; line-height: 1.15; margin: 0 0 16px; color: #fff; letter-spacing: 1px; }
+  h1 span { color: var(--amber); }
+  .lede { font-size: 19px; max-width: 620px; color: var(--text); margin: 0 0 28px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .button { display: inline-block; background: var(--teal); color: #05221c; font-weight: 600; padding: 12px 22px; border-radius: 6px; }
+  .button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .button:hover { text-decoration: none; filter: brightness(1.05); }
+  .note { font-size: 13px; color: var(--dim); margin-top: 16px; }
+  .shot { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 40px 0 8px; background: #000; }
+  .shot img { display: block; width: 100%; height: auto; }
+  h2 { font-family: 'Silkscreen', monospace; font-size: 22px; color: #fff; letter-spacing: 1px; margin: 64px 0 20px; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .card img { display: block; width: 100%; height: auto; }
+  .card .body { padding: 12px 14px 16px; }
+  .card h3 { font-family: 'Silkscreen', monospace; font-size: 13px; margin: 0 0 6px; color: #fff; letter-spacing: 1px; }
+  .card p { margin: 0; font-size: 14px; color: var(--dim); }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+  .feature { border-left: 2px solid var(--line); padding: 4px 0 4px 16px; }
+  .feature h3 { font-family: 'Silkscreen', monospace; font-size: 13px; margin: 0 0 6px; color: var(--amber); letter-spacing: 1px; }
+  .feature p { margin: 0; font-size: 14px; color: var(--dim); }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-size: 13px; }
+  code { font-family: ui-monospace, Menlo, monospace; }
+  ol { padding-left: 20px; }
+  ol li { margin-bottom: 10px; }
+  footer { border-top: 1px solid var(--line); margin-top: 72px; padding: 28px 0 48px; font-size: 13px; color: var(--dim); }
+  .pill { display: inline-block; font-family: 'Silkscreen', monospace; font-size: 10px; letter-spacing: 1px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--dim); margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <span class="brand">EYB DESKTOP</span>
+  <nav>
+    <a href="https://github.com/lisa-eyb-work/eyb-desktop">GitHub</a>
+    <a href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest">Releases</a>
+    <a href="https://github.com/lisa-eyb-work/eyb-desktop/blob/main/LICENSE">License</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="pill">V1.2.0 &middot; MACOS 11+ &middot; INTEL &middot; AGPL-3.0</div>
+    <h1>Your desktop, <span>at the real sunset.</span></h1>
+    <p class="lede">An animated pixel wallpaper that lives behind your icons, with pixel widgets on top.
+      The light is not a loop on a timer: the scene reads the sun's actual altitude and azimuth at your
+      location, so golden hour is golden when it is golden.</p>
+    <div class="cta">
+      <a class="button" href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest">Download for macOS</a>
+      <a class="button secondary" href="https://github.com/lisa-eyb-work/eyb-desktop">Source on GitHub</a>
+    </div>
+    <p class="note">Intel build, unsigned. First launch: right-click the app, choose Open. Free and open source.</p>
+    <div class="shot"><img src="img/aswan.jpg" alt="The Aswan sunset scene with the pixel widget stack"></div>
+  </section>
+
+  <h2>THREE SCENES</h2>
+  <div class="gallery">
+    <div class="card">
+      <img src="img/aswan.jpg" alt="Aswan sunset">
+      <div class="body"><h3>ASWAN SUNSET</h3><p>The Nile, the Nubian village on the far bank, feluccas drifting home.</p></div>
+    </div>
+    <div class="card">
+      <img src="img/dunes.jpg" alt="Western desert dunes">
+      <div class="body"><h3>WESTERN DESERT</h3><p>Layered dunes, wind-blown sand, one acacia holding the light.</p></div>
+    </div>
+    <div class="card">
+      <img src="img/cairo.jpg" alt="Cairo skyline at dusk">
+      <div class="body"><h3>CAIRO SKYLINE</h3><p>Minarets and rooftops, windows switching on one by one, traffic on the bridge.</p></div>
+    </div>
+  </div>
+  <p class="note">A scene is a folder with a <code>scene.json</code> and a page. Write your own and the menu bar picks it up.</p>
+
+  <h2>WHAT IT DOES</h2>
+  <div class="features">
+    <div class="feature"><h3>REAL SUN</h3><p>NOAA solar position for your coordinates: sunrise, sunset, the sun's place in the frame and the colour of the sky.</p></div>
+    <div class="feature"><h3>WIDGETS</h3><p>Clock, CPU, RAM and disk out of the box, plus prayer times, Hijri date and weather. Each is a ~30 line script.</p></div>
+    <div class="feature"><h3>OFFLINE PRAYER TIMES</h3><p>Computed from the sun on your machine, ten calculation methods, no account and no API key.</p></div>
+    <div class="feature"><h3>KIND TO THE BATTERY</h3><p>30 fps on power, 8 on battery, 2 when the machine is idle, paused while the screen is locked.</p></div>
+    <div class="feature"><h3>MENU BAR ONLY</h3><p>No Dock icon, no window to manage. Scene and widget toggles live in the menu bar.</p></div>
+    <div class="feature"><h3>OPEN SOURCE</h3><p>AGPL-3.0. The whole app, the scene format and the widget SDK are in one repository.</p></div>
+  </div>
+
+  <h2>INSTALL</h2>
+  <ol>
+    <li><strong>Homebrew.</strong>
+      <pre><code>brew tap lisa-eyb-work/eyb
+brew install --cask eyb-desktop</code></pre></li>
+    <li><strong>Or the zip.</strong> Download <code>EYB-Desktop-mac.zip</code> from
+      <a href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest">the latest release</a>,
+      unzip it and drop <code>EYB Desktop.app</code> into Applications.</li>
+    <li><strong>First launch.</strong> The build is not signed with an Apple Developer ID, so right-click
+      the app and choose Open once. After that it opens normally.</li>
+    <li><strong>Quit.</strong> Menu bar, the sun icon, Quit EYB Desktop.</li>
+  </ol>
+
+  <h2>UPDATES</h2>
+  <p>The app asks GitHub for the latest release of this repository, compares that tag with its own
+    version, and when there is something newer it says so in the menu bar and downloads the new zip
+    into your Downloads folder. No auto-update framework, no background daemon: you unzip and replace
+    the app when you feel like it.</p>
+
+  <h2>BUILD IT YOURSELF</h2>
+  <pre><code>git clone https://github.com/lisa-eyb-work/eyb-desktop
+cd eyb-desktop
+npm install
+npm run check      # sun, prayer times, Hijri date, scenes, widgets
+npm start</code></pre>
+</main>
+
+<footer><div class="wrap">
+  EYB Desktop by EYB Tech. AGPL-3.0-or-later. Bundled font: Silkscreen, SIL Open Font License 1.1.
+  Built with Electron. Not affiliated with Apple.
+</div></footer>
+</body>
+</html>

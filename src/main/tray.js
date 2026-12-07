@@ -6,6 +6,7 @@ const platform = require('../platform');
 const settings = require('./settings');
 const scenes = require('./scenes');
 const catalog = require('../../widgets/catalog.json');
+const updater = require('./updater');
 
 let tray = null;
 
@@ -33,8 +34,26 @@ function build(onChange) {
     }
   }));
 
+  const up = updater.status();
+  const updateItems = [];
+  if (up.status === 'available') {
+    updateItems.push({ label: 'Download ' + up.latest, click: () => { updater.download().catch(() => {}); } });
+  } else if (up.status === 'downloading') {
+    updateItems.push({ label: 'Downloading ' + Math.round((up.progress || 0) * 100) + '%', enabled: false });
+  } else if (up.status === 'downloaded') {
+    updateItems.push({ label: 'Downloaded - open the Downloads folder', click: () => shell.showItemInFolder(up.file) });
+  } else if (up.status === 'current') {
+    updateItems.push({ label: 'Up to date', enabled: false });
+  } else if (up.status === 'error') {
+    updateItems.push({ label: 'Check failed: ' + up.error, enabled: false });
+  }
+  updateItems.push({ type: 'separator' });
+  updateItems.push({ label: 'Check for updates now', click: () => { updater.check(false); } });
+  updateItems.push({ label: 'Release notes', click: () => shell.openExternal(up.releaseUrl) });
+
   const template = [
     { label: 'EYB Desktop ' + app.getVersion(), enabled: false },
+    { label: up.status === 'available' ? 'Update available: ' + up.latest : 'Updates', submenu: updateItems },
     { type: 'separator' },
     { label: 'Scene', submenu: sceneItems.length ? sceneItems : [{ label: 'No scenes found', enabled: false }] },
     { label: 'Widgets', submenu: widgetItems },

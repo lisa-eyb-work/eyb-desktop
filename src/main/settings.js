@@ -40,6 +40,11 @@ const DEFAULTS = {
     enabled: true,
     provider: 'open-meteo',
     refreshMinutes: 20
+  },
+  updates: {
+    /* Ask GitHub for the latest release on launch and then every N hours. */
+    check: true,
+    intervalHours: 24
   }
 };
 
