@@ -38,6 +38,11 @@ jobs:
           kill $APP_PID 2>/dev/null || true
           sleep 1
           tail -40 /tmp/diag/app-run.log | tee -a /tmp/diag/log.txt
+      - name: Throw the fisherman on a Mac and film it
+        run: |
+          npx electron scripts/diag-life.js /tmp/diag/life 2>&1 | tee -a /tmp/diag/log.txt
+          ls -la /tmp/diag/life | tee -a /tmp/diag/log.txt
+
       - name: Package the app, then probe the icon inside app.asar
         run: |
           npx electron-packager . "EYB Desktop" --platform=darwin --arch=x64 \
