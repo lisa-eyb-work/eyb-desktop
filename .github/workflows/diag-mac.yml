@@ -1,0 +1,25 @@
+name: macOS diagnostics
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [diag]
+
+jobs:
+  diag:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Probe tray and screenshot behaviour
+        run: |
+          mkdir -p /tmp/diag
+          npx electron scripts/diag-mac.js /tmp/diag 2>&1 | tee /tmp/diag/log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag
+          path: /tmp/diag
