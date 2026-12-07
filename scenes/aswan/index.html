@@ -103,7 +103,13 @@ function loadMark() {
         if (data[(y * cv.width + x) * 4 + 3] > 96) px.push([x, y]);
       }
     }
-    markPixels = { w: cv.width, h: cv.height, px: px };
+    /* One framebuffer pixel is two screen px, so the 24x22 sprite is sampled
+       every other pixel: 12x11, the 22 px tall mark the art measured. */
+    const half = [];
+    for (let i = 0; i < px.length; i++) {
+      if (px[i][0] % 2 === 0 && px[i][1] % 2 === 0) half.push([px[i][0] / 2, px[i][1] / 2]);
+    }
+    markPixels = { w: cv.width, h: cv.height, px: px, half: half };
     if (current) build(current);
   };
   img.onerror = function () { console.log('sail mark: the sprite did not load'); };
@@ -114,11 +120,14 @@ function stampMark(fb, set) {
   const spot = MARK[set];
   const ink = (INK[set] || INK.sunset).sail;
   if (!markOn || !markPixels || !spot || !ink) return;
-  const x0 = Math.round(spot.x - MARK_CENTRE.x);
-  const y0 = Math.round(spot.y - MARK_CENTRE.y);
-  for (let i = 0; i < markPixels.px.length; i++) {
-    const p = markPixels.px[i];
-    fb.px(x0 + p[0], y0 + p[1], ink[0], ink[1]);
+  /* The measured centre is in frame px; the framebuffer is (frame + 144) / 2. */
+  const cx = (spot.x + 144) / 2;
+  const cy = spot.y / 2;
+  const x0 = Math.round(cx - MARK_CENTRE.x / 2);
+  const y0 = Math.round(cy - MARK_CENTRE.y / 2);
+  const list = markPixels.half || [];
+  for (let i = 0; i < list.length; i++) {
+    fb.px(x0 + list[i][0], y0 + list[i][1], ink[0], ink[1]);
   }
 }
 
