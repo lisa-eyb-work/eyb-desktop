@@ -20,7 +20,7 @@ Built for EYB Tech.
 ## Run it
 
 Download `EYB-Desktop-mac.zip` from the [latest release](https://github.com/lisa-eyb-work/eyb-desktop/releases/latest), unzip it, and
-open `EYB Desktop.app`. The build is Intel (x64) and needs macOS 10.15 or newer.
+open `EYB Desktop.app`. The build is Intel (x64) and needs macOS 11 (Big Sur) or newer.
 It is unsigned, so the first launch needs right-click -> Open (or System Settings
 -> Privacy & Security -> Open Anyway).
 
