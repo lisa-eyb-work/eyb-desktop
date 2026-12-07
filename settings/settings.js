@@ -193,7 +193,9 @@
     var shipInput = $('[data-text="ship"]');
     if (sailInput) sailInput.value = w.sail;
     if (shipInput) shipInput.value = w.ship;
-    if ($('#sail-count')) $('#sail-count').textContent = w.sail.length + ' / ' + limits.sail;
+    if ($('#sail-count')) {
+      $('#sail-count').textContent = w.sail.length + ' / ' + limits.sail + '  (3 on the sunset sail)';
+    }
     if ($('#ship-count')) $('#ship-count').textContent = w.ship.length + ' / ' + limits.ship;
     previewWords(w);
   }
@@ -206,12 +208,11 @@
     if (sail) {
       var c = sail.getContext('2d');
       c.clearRect(0, 0, sail.width, sail.height);
-      var lines = window.EYBSceneText ? window.EYBSceneText.sailLines(w.sail) : [w.sail];
+      /* The sail carries one line now, so the preview shows one line. */
+      var line = window.EYBSceneText ? window.EYBSceneText.sail(w.sail) : w.sail;
       var scale = 4;
-      for (var i = 0; i < lines.length; i++) {
-        var width = font.width(lines[i]) * scale;
-        font.draw(c, lines[i], Math.round((sail.width - width) / 2), 8 + i * 7 * scale, scale, '#f0e6d2');
-      }
+      var width = font.width(line) * scale;
+      font.draw(c, line, Math.round((sail.width - width) / 2), 8, scale, '#f0e6d2');
     }
     var ship = $('#ship-preview');
     if (ship) {
