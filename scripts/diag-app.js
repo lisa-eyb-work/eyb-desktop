@@ -36,14 +36,14 @@ function sample(png, x, y, w, h) {
   return n ? { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) } : null;
 }
 
-function desktopWindow(display, file) {
+function desktopWindow(display, file, transparent) {
   const { x, y, width, height } = display.bounds;
   const win = new BrowserWindow({
     x, y, width, height,
     type: 'desktop', frame: false, hasShadow: false, focusable: false,
     skipTaskbar: true, enableLargerThanScreen: true, resizable: false,
     movable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    show: false, transparent: false, backgroundColor: '#0a0714',
+    show: false, transparent: !!transparent, backgroundColor: transparent ? '#00000000' : '#0a0714',
     webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
@@ -61,7 +61,8 @@ app.whenReady().then(async () => {
   out.display = { bounds: d.bounds, workArea: d.workArea };
 
   let scene = desktopWindow(d, path.join(ROOT, 'scenes', 'aswan', 'index.html'));
-  const widgets = desktopWindow(d, path.join(ROOT, 'widgets', 'widgets.html'));
+  /* the widget layer is transparent, exactly like the app's */
+  const widgets = desktopWindow(d, path.join(ROOT, 'widgets', 'widgets.html'), true);
   await wait(2500);
   let png = capture('app-1-aswan-widgets');
   out.initial = { file: png, card: png ? sample(png, d.bounds.width - 300, 60, 160, 60) : null };
