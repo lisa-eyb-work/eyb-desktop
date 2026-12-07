@@ -306,6 +306,21 @@ function writeDiag() {
   } catch (e) { /* diagnostics must never break startup */ }
 }
 
+/* Diagnostics hook for the Mac runner: with EYB_DIAG_SETTINGS set the app opens
+   the real settings window a couple of seconds after launch, so the workflow can
+   photograph the window and the menu bar item on a real Mac. Nothing runs without
+   the variable, and it changes no setting except the one the runner asks for. */
+function diagHook() {
+  if (!process.env.EYB_DIAG_SETTINGS) return;
+  setTimeout(() => {
+    if (process.env.EYB_DIAG_INTERACTIVE === '1') {
+      settings.set({ sceneOptions: { interactive: true } });
+      windows.setInteractive(settings.get());
+    }
+    settingsWindow.open();
+  }, 2500);
+}
+
 function start() {
   if (!app.requestSingleInstanceLock()) {
     app.quit();
@@ -320,6 +335,7 @@ function start() {
        menu bar item. LSUIElement in Info.plist is the real switch; this covers a
        build without it and older Electron. */
     platform.goBackground(app);
+    diagHook();
 
     settings.init(app.getPath('userData'));
     settingsWindow.init(APP_PATH);

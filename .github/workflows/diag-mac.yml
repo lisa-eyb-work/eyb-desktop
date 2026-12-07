@@ -24,6 +24,20 @@ jobs:
       - name: Run the real pages and capture the two screenshots
         run: |
           npx electron scripts/diag-app.js /tmp/diag 2>&1 | tee -a /tmp/diag/log.txt
+      - name: Does a real click reach the scene? Off and on
+        run: |
+          npx electron scripts/diag-click.js /tmp/diag 2>&1 | tee -a /tmp/diag/log.txt
+      - name: Open the real settings window on a Mac and photograph it
+        run: |
+          EYB_DIAG_SETTINGS=1 npx electron . > /tmp/diag/app-run.log 2>&1 &
+          APP_PID=$!
+          sleep 15
+          screencapture -x /tmp/diag/settings-window-mac.png || true
+          screencapture -x -R0,0,1680,44 /tmp/diag/menubar.png || true
+          osascript -e 'tell application "System Events" to get name of every process whose background only is true' >> /tmp/diag/log.txt 2>&1 || true
+          kill $APP_PID 2>/dev/null || true
+          sleep 1
+          tail -40 /tmp/diag/app-run.log | tee -a /tmp/diag/log.txt
       - name: Package the app, then probe the icon inside app.asar
         run: |
           npx electron-packager . "EYB Desktop" --platform=darwin --arch=x64 \
