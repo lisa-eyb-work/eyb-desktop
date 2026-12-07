@@ -159,6 +159,25 @@ check('the defaults carry the interactive switch', D.sceneOptions.interactive ==
 check('the footer carries the company site', /data-action="website"/.test(html));
 const links = require('../src/shared/links');
 check('the site address is one constant', /^https:\/\/[a-z0-9.-]+$/i.test(links.WEBSITE), links.WEBSITE);
+
+/* The hull line is the company site, so it is read from that one constant
+   instead of being typed a second time. */
+const site = links.WEBSITE.replace(/^https?:\/\//i, '').toUpperCase();
+check('the hull prints the company site', text.resolve({}).ship === site, text.resolve({}).ship);
+check('the sail keeps its two words', text.resolve({}).sail === 'EYB TECH');
+
+/* The art agent's reference stills belong in the repo, not in his download. */
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'build-mac.yml'), 'utf8');
+const previews = ['aswan-day-1512x982.png', 'aswan-sunset-1512x982.png', 'aswan-night-1512x982.png'];
+const ignoreOf = (src) => (src.match(/--ignore='([^']+)'/) || [])[1];
+const macIgnore = ignoreOf(pkg.scripts['package:mac']);
+check('the packager drops the reference stills',
+  !!macIgnore && previews.every((f) => new RegExp(macIgnore).test('/scenes/aswan/' + f)), macIgnore || 'none');
+check('the windows package drops them too', ignoreOf(pkg.scripts['package:win']) === macIgnore);
+check('the release build drops them too', ignoreOf(workflow) === macIgnore);
+check('the reference stills stay in the repo',
+  previews.every((f) => fs.existsSync(path.join(__dirname, '..', 'scenes', 'aswan', f))));
 const appMain = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'app.js'), 'utf8');
 check('the site opens through the main process',
   /eyb:open-website/.test(appMain) && /links\.WEBSITE/.test(appMain));

@@ -63,7 +63,8 @@ jobs:
             --app-version="$VERSION" \
             --extend-info="$GITHUB_WORKSPACE/build/Info.plist" \
             --out=out \
-            --overwrite
+            --overwrite \
+            --ignore='/scenes/aswan/aswan-(day|sunset|night)-1512x982\.png$'
 
       - name: Zip the app
         shell: bash
