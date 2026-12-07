@@ -25,6 +25,8 @@
 <script src="../../src/shared/microfont.js"></script>
 <script src="aswan.js"></script>
 <script src="sprites.js"></script>
+<script src="../../src/renderer/sandbox.js"></script>
+<script src="life.js"></script>
 <script src="../../src/renderer/pixel-kit.js"></script>
 <script src="../../src/renderer/scene-runtime.js"></script>
 <script>
@@ -158,15 +160,44 @@ function apply() {
 
 /* ---------- fit the frame to the display, never letterboxed ---------- */
 
+let scale = 1;
 function fit() {
   const vw = window.innerWidth, vh = window.innerHeight;
-  const scale = Math.max(vw / FRAME_W, vh / FRAME_H);
+  scale = Math.max(vw / FRAME_W, vh / FRAME_H);
   frame.style.transform = 'translate(-50%, -50%) scale(' + scale.toFixed(4) + ')';
+}
+
+/* Where a point on the display lands in the layer: the frame is centred and
+   scaled to cover, and the layer carries 144 px of bleed on the left. */
+function toLayer(p) {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const wx = p.x * vw, wy = p.y * vh;
+  const frameX = (wx - vw / 2) / scale + FRAME_W / 2;
+  const frameY = (wy - vh / 2) / scale + FRAME_H / 2;
+  return { x: frameX + 144, y: frameY };
 }
 
 /* ---------- the app ---------- */
 
 const scene = EYBScene.start({ fps: 30 });
+
+/* Stage one of the living scene: the fisherman, the splash, the ripples and the
+   fish. It is built once, over the layers, and only runs while the interactive
+   scene is on. */
+let life = null;
+let interactive = false;
+
+function startLife() {
+  if (life) return life;
+  life = EYBLife.create({
+    frame: frame,
+    toLayer: toLayer,
+    waterY: 311,
+    bankY: 300
+  });
+  life.show(interactive);
+  return life;
+}
 
 scene.onUpdate(function (s) {
   const sun = (s && s.sun) || {};
@@ -176,12 +207,17 @@ scene.onUpdate(function (s) {
     words = { sail: s.sceneText.sail || '', ship: s.sceneText.ship || '' };
     if (changed) build(setFor(night));
   }
+  if (s && typeof s.interactive === 'boolean' && s.interactive !== interactive) {
+    interactive = s.interactive;
+    startLife().show(interactive);
+  }
   const want = setFor(night);
   if (want !== current) build(want);
 });
 
 scene.onPointer(function (p) {
   if (!p) return;
+  if (interactive && life) life.pointer(p);
   tx = Math.max(-1, Math.min(1, (p.x - 0.5) * 2));
   apply();
 });
@@ -192,6 +228,13 @@ setInterval(function () { idle += 16; if (nodes.length) apply(); }, 250);
 window.addEventListener('resize', fit);
 fit();
 build('sunset');
+
+/* A harness and a diag run can drive the same path a pointer takes. */
+window.EYBSceneTest = {
+  pointer: function (p) { if (!life) startLife(); life.pointer(p); },
+  setInteractive: function (on) { interactive = !!on; startLife().show(interactive); },
+  body: function () { return life && life.body(); }
+};
 </script>
 </body>
 </html>

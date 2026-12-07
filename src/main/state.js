@@ -48,6 +48,8 @@ function build() {
     scene: scene ? { id: scene.id, name: scene.name, followSun: scene.followSun } : null,
     clock: { format: (cfg.clock && cfg.clock.format) || '24h' },
     sceneText: sceneText.resolve(cfg.sceneOptions && cfg.sceneOptions.text),
+    /* The scene only listens for clicks while the user has asked for it. */
+    interactive: !!(cfg.sceneOptions && cfg.sceneOptions.interactive),
     location: loc,
     power: power.snapshot(),
     performance: { fps: power.frameRate(cfg) },
