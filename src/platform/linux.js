@@ -40,5 +40,9 @@ module.exports = {
     return nativeImage.createFromPath(iconPath);
   },
 
+  goBackground(app) {
+    if (app.dock) app.dock.hide();
+  },
+
   notes: ['Linux is a development fallback only.']
 };

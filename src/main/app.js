@@ -115,6 +115,30 @@ function registerIpc() {
   ipcMain.handle('eyb:update-status', () => updater.status());
 }
 
+/* A small file a user can send us when the menu bar item or the wallpaper does
+   not appear. It records what the app managed to set up, never anything private. */
+function writeDiag() {
+  try {
+    const fs = require('fs');
+    const t = tray.current();
+    const win = windows.widgetWindow();
+    const info = {
+      at: new Date().toISOString(),
+      version: app.getVersion(),
+      electron: process.versions.electron,
+      macOS: require('os').release(),
+      arch: process.arch,
+      backgroundApp: platform.id === 'darwin' ? 'LSUIElement + accessory' : platform.id,
+      tray: t ? { exists: true, bounds: t.getBounds(), empty: t.__eybEmpty === true } : { exists: false },
+      sceneWindows: windows.all().length,
+      widgetWindow: win && !win.isDestroyed() ? win.getBounds() : null,
+      loginItem: (function () { try { return app.getLoginItemSettings().openAtLogin; } catch (e) { return null; } })()
+    };
+    const file = path.join(app.getPath('userData'), 'diag.json');
+    fs.writeFileSync(file, JSON.stringify(info, null, 2));
+  } catch (e) { /* diagnostics must never break startup */ }
+}
+
 function start() {
   if (!app.requestSingleInstanceLock()) {
     app.quit();
@@ -125,7 +149,10 @@ function start() {
 
   app.whenReady().then(async () => {
     APP_PATH = app.getAppPath();
-    if (app.dock && platform.id === 'darwin') app.dock.hide();
+    /* No Dock icon, no Cmd+Tab entry: a background app whose only presence is the
+       menu bar item. LSUIElement in Info.plist is the real switch; this covers a
+       build without it and older Electron. */
+    platform.goBackground(app);
 
     settings.init(app.getPath('userData'));
     location.init(app.getPath('userData'));
@@ -135,9 +162,12 @@ function start() {
     power.init();
 
     registerIpc();
-    rebuild();
+    /* The menu bar item comes first: whatever happens to a scene afterwards, the
+       app stays reachable and quittable. */
     tray.build(onChange);
+    rebuild();
     setLayoutMode(false);
+    writeDiag();
 
     const cfg = settings.get();
     if (!cfg.updates || cfg.updates.check !== false) {

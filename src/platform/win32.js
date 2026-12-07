@@ -46,6 +46,12 @@ module.exports = {
     return nativeImage.createFromPath(iconPath);
   },
 
+  goBackground(app) {
+    /* A Windows build has no LSUIElement; the tray keeps the app alive and the
+       taskbar button is hidden per window (skipTaskbar). */
+    if (app.dock) app.dock.hide();
+  },
+
   notes: [
     'No desktop-level window type on Windows yet: the scene is a bottom-most window.',
     'Packaging for Windows is wired in package.json (npm run package:win) but untested.'

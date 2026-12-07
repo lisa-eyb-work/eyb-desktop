@@ -38,6 +38,8 @@ const buf = new Uint32Array(img.data.buffer);
 const rgb = (r,g,b) => (255<<24) | ((b&255)<<16) | ((g&255)<<8) | (r&255);
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 const lerp = (a,b,t) => a+(b-a)*t;
+/* smoothstep: 0 -> 1 with zero velocity at both ends, the easing the water moves on */
+const easeInOut = (x) => { const c = x<0?0:(x>1?1:x); return c*c*(3-2*c); };
 
 function px(x,y,c){ x|=0; y|=0; if(x<0||y<0||x>=W||y>=H) return; buf[y*W+x]=c; }
 function rect(x,y,w,h,c){
@@ -136,7 +138,7 @@ const STARS = [];
 function drawStars(n, t){
   if(n<0.04) return;
   for(const s of STARS){
-    const tw = 0.6 + 0.4*Math.sin(t*1.7 + s.p);
+    const tw = 0.6 + 0.4*Math.sin(t*0.55 + s.p);
     const a = n * s.b * tw;
     if(a < 0.12) continue;
     if(bayer(s.x|0, s.y|0)/16 < a*1.25) px(s.x, s.y, rgb(255,246,220));
@@ -145,7 +147,7 @@ function drawStars(n, t){
 
 /* ---------- thin sunset clouds ---------- */
 const CLOUDS = [
-  {x: 30, y: 34, w: 54, h: 3, v: 1.1}, {x: 120, y: 52, w: 40, h: 2, v: 0.8},
+  {x: 30, y: 34, w: 54, h: 3, v: 0.34}, {x: 120, y: 52, w: 40, h: 2, v: 0.25},
   {x: 210, y: 26, w: 62, h: 3, v: 1.4}, {x: 250, y: 60, w: 34, h: 2, v: 0.6},
   {x: 66, y: 68, w: 30, h: 2, v: 0.9}
 ];
@@ -174,15 +176,27 @@ function paintWater(n, t){
     const o = y*W, f = 0.16 + 0.14*Math.sin(y*1.9);
     for(let x=0;x<W;x++) buf[o+x] = (BAYER[((y&3)<<2)|(x&3)]/16 < f) ? c2 : c1;
   }
-  /* drifting highlights */
+  /* Drifting highlights. Each dash rides a slow swell and is eased in and out, so
+     the water gathers speed and settles instead of sliding at a constant rate and
+     jumping back to the other edge when it reaches one. */
   for(let y=HOR+2;y<H;y++){
     const h1 = Math.sin(y*12.9898+3.7)*43758.5453; const r1 = h1-Math.floor(h1);
     const count = (y-HOR) < 46 ? 1 + (y%2) : (y%3===0?1:0);
+    const depth = (y-HOR)/(H-HOR);
     for(let i=0;i<count;i++){
       const h2 = Math.sin(y*7.233+i*2.71)*24634.6345; const r2 = h2-Math.floor(h2);
       const len = 2 + Math.floor(r2*7);
-      const x = Math.round(((r1*1.3 + i*0.27 + t*(0.8+i*0.3)) % 1) * (W+40) - 20);
-      const a = 0.22 + 0.2*Math.sin(t*1.6 + y*0.8 + i*1.7);
+      /* a long swell plus a shorter ripple, both eased, wider with depth so the
+         water near the viewer travels further than the water at the horizon */
+      const w1 = 0.055 + 0.012*i + depth*0.02;
+      const ph = r1*6.2832 + i*2.4 + y*0.19;
+      const swing = 4 + depth*9;
+      const swell = easeInOut(0.5 + 0.5*Math.sin(t*w1 + ph))*2 - 1;
+      const ripple = easeInOut(0.5 + 0.5*Math.sin(t*w1*2.3 + ph*1.9))*2 - 1;
+      const x = Math.round(6 + r1*(W-30) + swell*swing + ripple*swing*0.3);
+      /* Each glint keeps its own brightness instead of pulsing: the dither pattern
+         then travels with the dash, so the water glides rather than blinking. */
+      const a = 0.16 + 0.30*r2;
       if(a < 0.12) continue;
       const c = rgb(lerp(246,150,n), lerp(232,170,n), lerp(206,158,n));
       if(bayer(y,x)/16 < a) hline(x, y, len, c);
@@ -192,9 +206,13 @@ function paintWater(n, t){
   for(let y=HOR; y<H; y++){
     const k = (y-HOR)/(H-HOR);
     const w = Math.max(2, (1-k)*(1-k)*22 + 2);
-    const hh = Math.sin(y*1.7 + t*1.3)*4375.85; const r = hh-Math.floor(hh);
-    const len = Math.round(w*(0.45 + r*0.85));
-    const cx = SUN_X + Math.sin(t*0.3)*2.5 + (r-0.5)*(6+k*16);
+    /* The dash pattern is fixed per row: it used to be hashed with the clock, so
+       every dash changed length on every frame and the reflection crawled like
+       static. It now breathes slowly instead. */
+    const hh = Math.sin(y*1.7 + 0.4)*4375.85; const r = hh-Math.floor(hh);
+    const breathe = 0.78 + 0.22*Math.sin(t*0.11 + y*0.27);
+    const len = Math.round(w*(0.45 + r*0.85)*breathe);
+    const cx = SUN_X + Math.sin(t*0.14)*3.4 + Math.sin(t*0.061+1.7)*1.5 + (r-0.5)*(6+k*16);
     const x0 = Math.round(cx - len/2);
     const c = rgb(lerp(255,206,n), lerp(226,166,n), lerp(172,138,n));
     for(let x=x0; x<x0+len; x++)
@@ -358,10 +376,10 @@ function drawVillage(n, t){
 
 /* ---------- people on the bank ---------- */
 const FOLKS = [
-  {x0: 200, x1: 234, y: 107, sp: 0.55, off: 0,   door: 234, inside: 30},
-  {x0: 266, x1: 234, y: 108, sp: 0.42, off: 40,  door: 234, inside: 34},
-  {x0: 248, x1: 288, y: 109, sp: 0.50, off: 74,  door: 288, inside: 26},
-  {x0: 300, x1: 274, y: 108, sp: 0.38, off: 118, door: 274, inside: 38}
+  {x0: 200, x1: 234, y: 107, sp: 0.34, off: 0,   door: 234, inside: 30},
+  {x0: 266, x1: 234, y: 108, sp: 0.26, off: 40,  door: 234, inside: 34},
+  {x0: 248, x1: 288, y: 109, sp: 0.30, off: 74,  door: 288, inside: 26},
+  {x0: 300, x1: 274, y: 108, sp: 0.24, off: 118, door: 274, inside: 38}
 ];
 function drawFolks(n, t){
   const body = rgb(lerp(44,24,n), lerp(30,17,n), lerp(34,28,n));
@@ -375,7 +393,7 @@ function drawFolks(n, t){
     let x, vis = true, bob = 0;
     if(p < walk){
       x = f.x0 + (f.x1-f.x0) * (p/walk);
-      bob = Math.sin(p*6) > 0 ? 0 : 1;
+      bob = Math.sin(p*2.0) > 0 ? 0 : 1;
     } else if(p < walk + f.inside){
       vis = false; x = f.x1;
     } else {
@@ -385,7 +403,7 @@ function drawFolks(n, t){
     }
     if(!vis) continue;
     const X = Math.round(x), Y = Math.round(f.y) + bob;
-    const step = Math.sin(t*2.6 + i*2.0) > 0 ? 0 : 1;
+    const step = Math.sin(t*0.8 + i*2.0) > 0 ? 0 : 1;
     px(X+1, Y-8, body);                     /* head */
     rect(X, Y-7, 3, 1, body);               /* shoulders */
     rect(X, Y-6, 3, 2, body);               /* torso */
@@ -590,7 +608,7 @@ function drawBirds(n, t){
     const p = ((t*0.011 + b.o) % 1.35) - 0.2;
     const x = Math.round(-30 + p*400);
     const y = Math.round(44 + b.y + Math.sin(p*3.4)*10);
-    const flap = Math.sin(t*7*b.f + b.o*20) > 0;
+    const flap = Math.sin(t*4.2*b.f + b.o*20) > 0;
     px(x, y, col);
     px(x-1, y - (flap?1:0), col); px(x+1, y - (flap?1:0), col);
     if(flap){ px(x-2, y-1, col); px(x+2, y-1, col); }
