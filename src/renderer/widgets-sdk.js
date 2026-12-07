@@ -30,6 +30,7 @@
   var options = {};
   var catalog = [];
   var mount = null;
+  var config = null;
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) {
@@ -89,7 +90,10 @@
       power: function () { return (state && state.power) || {}; },
       card: cardHTML,
       meter: meterHTML,
-      paint: function (el, o) { el.innerHTML = cardHTML(o); },
+      paint: function (el, o) {
+        var slot = el.querySelector ? el.querySelector('.slot') : null;
+        (slot || el).innerHTML = cardHTML(o);
+      },
       fmt: { time: fmtTime, duration: fmtDuration, pad: pad2 },
       on: function (event, cb) { listeners.push({ event: event, cb: cb }); }
     };
@@ -113,6 +117,9 @@
     var el = document.createElement('div');
     el.className = 'widget';
     el.setAttribute('data-widget', id);
+    var slot = document.createElement('div');
+    slot.className = 'slot';
+    el.appendChild(slot);
     mount.appendChild(el);
     var inst = { id: id, def: def, el: el, api: makeApi(id), timer: null };
     instances.push(inst);
@@ -155,6 +162,7 @@
       try { catalog = ((await root.eyb.catalog()) || {}).widgets || []; } catch (e) { catalog = []; }
       var cfg = null;
       try { cfg = await root.eyb.config(); } catch (e) { cfg = null; }
+      config = cfg;
       if (root.eyb.onState) root.eyb.onState(function (s) { state = s; notify('state'); });
       if (root.eyb.onStats) root.eyb.onStats(function (s) { stats = s; notify('stats'); });
       try { state = await root.eyb.state(); } catch (e) { /* keep null */ }
@@ -192,6 +200,7 @@
     refresh: function () { for (var i = 0; i < instances.length; i++) run(instances[i]); },
     card: cardHTML,
     meter: meterHTML,
+    config: function () { return config; },
     state: function () { return state; },
     stats: function () { return stats; }
   };

@@ -21,6 +21,12 @@ contextBridge.exposeInMainWorld('eyb', {
   reload: () => ipcRenderer.invoke('eyb:reload'),
   openScenesFolder: () => ipcRenderer.invoke('eyb:open-scenes'),
 
+  pointerOver: (over) => ipcRenderer.send('eyb:pointer-over', !!over),
+  saveLayout: (layout) => ipcRenderer.invoke('eyb:save-layout', layout),
+  setLayoutMode: (on) => ipcRenderer.invoke('eyb:layout-mode', !!on),
+  resetLayout: () => ipcRenderer.invoke('eyb:reset-layout'),
+  onLayoutEdit: (cb) => ipcRenderer.on('eyb:layout-edit', (_e, on) => cb(on)),
+
   updateStatus: () => ipcRenderer.invoke('eyb:update-status'),
   checkForUpdates: () => ipcRenderer.invoke('eyb:update-check')
 });

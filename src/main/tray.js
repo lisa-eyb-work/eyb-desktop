@@ -7,6 +7,7 @@ const settings = require('./settings');
 const scenes = require('./scenes');
 const catalog = require('../../widgets/catalog.json');
 const updater = require('./updater');
+const ui = require('./ui-state');
 
 let tray = null;
 
@@ -57,6 +58,8 @@ function build(onChange) {
     { type: 'separator' },
     { label: 'Scene', submenu: sceneItems.length ? sceneItems : [{ label: 'No scenes found', enabled: false }] },
     { label: 'Widgets', submenu: widgetItems },
+    { label: 'Edit widget layout', type: 'checkbox', checked: !!ui.layoutMode, click: (item) => onChange(item.checked ? 'layout-on' : 'layout-off') },
+    { label: 'Reset widget layout', click: () => onChange('layout-reset') },
     { type: 'separator' },
     { label: 'Reload', click: () => onChange('reload') },
     { label: 'Open scenes folder', click: () => shell.openPath(scenes.dir()) },

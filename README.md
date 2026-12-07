@@ -9,7 +9,7 @@ The scene follows the **real sun** at your location: the sky, the sun's place in
 the frame and the light on the water are driven by the actual solar altitude and
 azimuth, not a loop on a timer.
 
-Version 1.2.1. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Version 1.3.0. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
 Project page: https://lisa-eyb-work.github.io/eyb-desktop/
 
 ## Install
@@ -45,6 +45,17 @@ Two more are shipped as examples (`hello`, `battery`). Turning widgets on and of
 is a checkbox in the menu bar, or a list in `settings.json`. Writing your own takes
 about thirty lines: see [widgets/README.md](widgets/README.md).
 
+**Moving and resizing cards.** Menu bar -> **Edit widget layout**. The cards get a
+dashed outline and a corner handle: drag any card anywhere, drag the corner to
+resize it, then pick **Edit widget layout** again to finish. Positions snap to an
+8px grid, cards keep their place across restarts, and **Reset widget layout** puts
+them back in the default column. While the editor is on, the widget layer takes
+clicks normally; when it is off, the layer ignores the mouse completely, so clicks
+pass through to your desktop icons and nothing you click on the wallpaper is eaten
+by the app. The arrangement is saved in `settings.json` under `widgets.layout`
+(`{"clock": {"x": 1284, "y": 18, "w": 210, "h": 83}, ...}`) if you would rather
+type it.
+
 **Arabic widgets.** Prayer times, the Hijri date and the weather card are the
 Arabic-market features. Their labels are English by default because the pixel font
 (Silkscreen) has no Arabic glyphs; set `"labelLang": "ar"` in the widget options and
@@ -73,6 +84,7 @@ Menu bar -> **Open settings file**.
   "location": { "latitude": null, "longitude": null, "label": null, "ipLookup": true },
   "widgets": {
     "enabled": ["clock", "cpu", "ram", "disk", "prayer", "hijri", "weather"],
+    "layout": {},
     "options": {
       "prayer": { "method": "egyptian", "madhab": "shafi", "labelLang": "en" },
       "hijri": { "labelLang": "en" },

@@ -26,6 +26,19 @@ Drop the file in `widgets/builtin/`, add its id to `"widgets": { "enabled": [...
 in `settings.json`, and it appears. `widgets/examples/` has a one-card example
 (`hello.js`) and one that uses live state (`battery.js`).
 
+## Position and size
+
+Cards are laid out by the app, not by the widget. By default they stack in a column
+at the right edge, in the order of `widgets.enabled`. Menu bar -> **Edit widget
+layout** switches to free placement: every card can be dragged anywhere and resized
+from its corner handle, and the result is stored in `settings.json` as
+`widgets.layout`. A widget never needs to know where it is; it just fills whatever
+box it is given, so write your markup to look right at 210x83 and survive being
+made taller or wider.
+
+`api.paint(el, options)` writes into the widget's own slot, so anything the app
+puts on the card (the editor's resize handle) is never wiped by a repaint.
+
 ## api.card / api.paint
 
 `api.paint(el, options)` sets the card's markup; `api.card(options)` returns the
