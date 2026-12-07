@@ -17,6 +17,13 @@ const DEFAULTS = {
     label: null,
     ipLookup: true
   },
+  /* "Use the scene as the desktop picture": a still frame of the current scene,
+     so a screenshot shows the scene even where macOS hides the live layer.
+     `saved` is the picture that was there before, so switching off can restore it. */
+  desktopPicture: {
+    on: false,
+    saved: null
+  },
   widgets: {
     enabled: ['clock', 'cpu', 'ram', 'disk', 'prayer', 'hijri', 'weather'],
     /* Empty means "use the default right-hand column". Filled in by the layout

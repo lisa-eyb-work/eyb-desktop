@@ -1,7 +1,8 @@
 'use strict';
 
-const { app, ipcMain, screen, shell } = require('electron');
+const { app, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 const platform = require('../platform');
 const settings = require('./settings');
@@ -15,6 +16,7 @@ const windows = require('./windows');
 const tray = require('./tray');
 const catalog = require('../../widgets/catalog.json');
 const updater = require('./updater');
+const desktopPicture = require('./desktop-picture');
 const ui = require('./ui-state');
 
 let stateTimer = null;
@@ -58,6 +60,9 @@ function rebuild(sceneId) {
   const scene = scenes.resolve(sceneId || settings.get().scene);
   windows.buildAll(scene);
   broadcastState();
+  if (settings.get().desktopPicture && settings.get().desktopPicture.on) {
+    setTimeout(() => { useSceneAsDesktopPicture(true); }, 1500);
+  }
 }
 
 /* The widget layer covers the whole screen but must not swallow clicks meant for
@@ -73,8 +78,56 @@ function setLayoutMode(on) {
   return ui.layoutMode;
 }
 
+/* Screenshot fallback: render the current frame of the scene and give it to macOS
+   as the desktop picture. A still frame, one Automation permission prompt, and the
+   scene survives a screenshot even where the live desktop-level window does not. */
+async function useSceneAsDesktopPicture(on) {
+  const cfg = settings.get();
+  const saved = (cfg.desktopPicture && cfg.desktopPicture.saved) || null;
+
+  if (!on) {
+    if (saved) {
+      try { await desktopPicture.setPicture(saved); } catch (e) { /* nothing to restore to */ }
+    }
+    settings.set({ desktopPicture: { on: false, saved: null } });
+    tray.build(onChange);
+    return { on: false };
+  }
+
+  const win = windows.sceneWindow();
+  if (!win) return { on: false, error: 'No scene window is open.' };
+  try {
+    const previous = saved || (await desktopPicture.currentPicture());
+    const image = await win.webContents.capturePage();
+    const file = path.join(app.getPath('userData'), 'scene-frame.png');
+    fs.writeFileSync(file, image.toPNG());
+    await desktopPicture.setPicture(file);
+    settings.set({ desktopPicture: { on: true, saved: previous } });
+    tray.build(onChange);
+    return { on: true, file };
+  } catch (e) {
+    const message = String(e && e.message || e);
+    const denied = /-1743|not authoriz|not allowed/i.test(message);
+    try {
+      await dialog.showMessageBox({
+        type: 'info',
+        message: 'EYB Desktop could not change the desktop picture',
+        detail: denied
+          ? 'macOS needs permission for this: System Settings -> Privacy & Security -> Automation -> EYB Desktop, and switch on System Events. Then try the menu item again.'
+          : message,
+        buttons: ['OK']
+      });
+    } catch (e2) { /* a dialog is a courtesy, not the outcome */ }
+    settings.set({ desktopPicture: { on: false, saved } });
+    tray.build(onChange);
+    return { on: false, error: message, denied };
+  }
+}
+
 function onChange(what) {
-  if (what === 'scene' || what === 'reload') {
+  if (what === 'desktop-picture-on' || what === 'desktop-picture-off') {
+    useSceneAsDesktopPicture(what === 'desktop-picture-on');
+  } else if (what === 'scene' || what === 'reload') {
     rebuild();
   } else if (what === 'widgets') {
     /* Widget toggles are read by the widget page when it reloads. */
@@ -111,6 +164,7 @@ function registerIpc() {
     if (win && !win.isDestroyed()) win.reload();
     return true;
   });
+  ipcMain.handle('eyb:desktop-picture', (_e, on) => useSceneAsDesktopPicture(!!on));
   ipcMain.handle('eyb:update-check', () => updater.check(false));
   ipcMain.handle('eyb:update-status', () => updater.status());
 }

@@ -11,7 +11,7 @@ azimuth, not a loop on a timer. The water is a slow swell with eased motion, not
 constant scroll: glints gather speed and settle, and nothing re-randomises from
 frame to frame.
 
-Version 1.3.1. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
+Version 1.3.2. Licensed AGPL-3.0. Intel (x64), macOS 11 or newer.
 Project page: https://lisa-eyb-work.github.io/eyb-desktop/
 
 ## Install
@@ -81,6 +81,22 @@ whether the screensaver is running. There is no public API for either, so "locke
 here means the *session* is locked (`powerMonitor`'s lock-screen event) plus the
 system idle timer. The battery percentage is read through the page's Battery API,
 which macOS only exposes on machines that have a battery.
+
+## Screenshots
+
+A window at the desktop level is part of the screen, but macOS treats it as part of
+the wallpaper: while the screenshot UI is open it can be hidden, and then a capture
+shows the system wallpaper instead of the scene. Measured on macOS 15.6, a plain
+`screencapture` does include a desktop-level window, so this depends on how the
+capture is taken and on the macOS version.
+
+The reliable answer is **Menu bar -> Use scene as desktop picture**: the app renders
+the current frame of the scene, saves it as `scene-frame.png` in its application
+support folder and asks macOS to use it as the desktop picture for every display.
+A screenshot then shows the scene whatever the live layer is doing. It is a still
+frame, and switching it on the first time makes macOS ask for permission to control
+System Events (System Settings -> Privacy & Security -> Automation). Switching the
+menu item off puts your previous picture back.
 
 ## Settings
 
