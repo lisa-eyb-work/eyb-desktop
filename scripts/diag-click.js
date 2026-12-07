@@ -71,12 +71,37 @@ app.whenReady().then(async () => {
     result[name] = { osascript: said || 'ok', pointerdowns: down, pointermoves: move };
   }
 
+  /* Control: an ordinary focusable window at the same place. If a click does not
+     reach this one either, the measuring method is at fault, not the window. */
+  const control = new BrowserWindow({
+    x: Math.round(d.bounds.x + d.bounds.width / 4), y: Math.round(d.bounds.y + d.bounds.height / 4),
+    width: 600, height: 400, show: false,
+    webPreferences: { nodeIntegration: true, contextIsolation: false }
+  });
+  await control.loadURL(PAGE);
+  control.show();
+  await wait(900);
+  const cb = control.getBounds();
+  const ccx = Math.round(cb.x + cb.width / 2);
+  const ccy = Math.round(cb.y + cb.height / 2);
+  await trial('controlNormalWindow', control, () => {
+    result.controlClickAt = { x: ccx, y: ccy };
+    /* the click helper always aims at the screen centre, so point the control there */
+    control.setBounds({ x: Math.round(d.bounds.x + d.bounds.width / 2) - 300, y: Math.round(d.bounds.y + d.bounds.height / 2) - 200, width: 600, height: 400 });
+  });
+  control.close();
+  await wait(300);
+
   await trial('sceneWindowDesktopLevel', scene, () => {
     scene.setIgnoreMouseEvents(false);
   });
   await trial('widgetLayerInteractiveOff', widgets, () => {
     widgets.setAlwaysOnTop(false);
     widgets.setIgnoreMouseEvents(true, { forward: true });
+  });
+  await trial('widgetLayerTakeMouseDesktopLevel', widgets, () => {
+    widgets.setAlwaysOnTop(false);
+    widgets.setIgnoreMouseEvents(false);
   });
   await trial('widgetLayerInteractiveOn', widgets, () => {
     widgets.setAlwaysOnTop(true, 'desktopIcon');
