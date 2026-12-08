@@ -201,13 +201,14 @@ installs the same unsigned zip, so the right-click -> Open note applies.
 ## Project page
 
 [docs/index.html](docs/index.html) is the project page (served at
-https://lisa-eyb-work.github.io/eyb-desktop/): download, the three scenes, install
+https://lisa-eyb-work.github.io/eyb-desktop/): download, the four scenes, install
 steps and the update behaviour.
 
 ## Roadmap
 
-- Phase 3: a Windows build. The packaging is wired; the missing piece is
-  desktop-level window placement, written up in [docs/windows.md](docs/windows.md).
+- Windows shipped in v1.4.2: a 64-bit unsigned zip, placed behind the desktop
+  icons with the approach in [docs/windows.md](docs/windows.md). What is still
+  open is a pass on real Windows hardware, since CI runners have no Explorer.
 
 ## License
 
