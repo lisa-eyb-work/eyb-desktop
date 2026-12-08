@@ -1,27 +1,33 @@
-## EYB Desktop 1.4.1
+## EYB Desktop 1.4.2
 
-The words on the Aswan scene are now printed the way the art measured them.
+A Windows build, and two fixes to the living scene.
 
-### The sail
-- One line of text, centred on the cloth, up to eight characters.
-- Three characters on the sunset sail, where the cloth is narrower.
-- The baseline is where the art put it. Nothing was nudged upward to fit.
+### Windows
+- EYB Desktop now ships for Windows 10 and later, 64-bit: `EYB-Desktop-win.zip`.
+- The scene sits behind the desktop icons. Windows has no desktop-level window, so
+  the window is reparented into the WorkerW window Explorer keeps behind the icons,
+  and placed again by itself if Explorer restarts.
+- If the shell has no WorkerW (a locked-down session, a machine with no Explorer),
+  the scene stays a bottom-most window instead of failing.
+- The tray menu carries the same items as on the Mac: scene, widgets, layout,
+  settings, quit.
 
-### The hull
-- One line of up to fifteen characters, as before.
-- A felucca mark now sits immediately before the words, in the same ink as the
-  text, on the sunset and night scenes. It is drawn from a 12x12 sprite at the
-  framebuffer's own scale, so it stays sharp at every window size.
-- The mark can be turned off: HULL MARK in the settings window, under
-  PERFORMANCE AND INTERACTION. It is on by default.
+### The night scene has people again
+- The fisherman is part of the scene now, in every scene and at every hour. Before
+  this build he only existed while the interactive scene was switched on.
+- Fixed: rebuilding the scene (the light moving from sunset to night, or a word
+  changed on the sail) drew the art back over him, so he vanished.
 
-### Settings
-- The sail preview shows the single line, and the counters say what each surface
-  holds, including the three character limit on the sunset sail.
-- The hint under the fields is rewritten to match.
+### Clicks reach the scene again
+- With INTERACTIVE SCENE on, a click now reaches the scene anywhere on the screen.
+  Two things used to take the clicks away: moving the pointer off a widget card put
+  the layer back to ignoring the mouse, and leaving the widget layout editor did
+  the same.
+- The interactive scene is one click away in the tray menu.
 
-### Still true in this build
-- The app is not signed with an Apple Developer certificate. On first launch
-  macOS will refuse it: right-click the app, choose Open, then Open again.
-- This is the Intel (x64) build. There is no Apple Silicon build and no Windows
-  build yet.
+### Download
+- `EYB-Desktop-mac.zip`: Intel macOS, macOS 11 or newer. The app is not signed with
+  an Apple Developer certificate, so the first launch is right-click, Open, Open
+  again.
+- `EYB-Desktop-win.zip`: Windows x64. The app is not signed either, so the first
+  launch is More info, then Run anyway.
