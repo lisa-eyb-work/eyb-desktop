@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EYB Desktop - pixel wallpaper that follows the sun</title>
-<meta name="description" content="Animated pixel-art desktop wallpaper and widgets for macOS. Scenes follow the real sun. Free and open source under the AGPL.">
+<meta name="description" content="Animated pixel-art desktop wallpaper and widgets for macOS and Windows. Scenes follow the real sun. Free and open source under the AGPL.">
 <style>
   @font-face { font-family: 'Silkscreen'; src: url('fonts/Silkscreen-Regular.ttf') format('truetype'); font-display: swap; }
   :root {
@@ -40,6 +40,7 @@
   .shot img { display: block; width: 100%; height: auto; }
   h2 { font-family: 'Silkscreen', monospace; font-size: 22px; color: #fff; letter-spacing: 1px; margin: 64px 0 20px; }
   .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .gallery.two { grid-template-columns: repeat(2, 1fr); }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .card img { display: block; width: 100%; height: auto; }
   .card .body { padding: 12px 14px 16px; }
@@ -69,21 +70,28 @@
 
 <main class="wrap">
   <section class="hero">
-    <div class="pill">V1.3.4 &middot; MACOS 11+ &middot; INTEL &middot; AGPL-3.0</div>
+    <div class="pill">V1.4.2 &middot; MACOS 11+ &middot; WINDOWS 10+ &middot; AGPL-3.0</div>
     <h1>Your desktop, <span>at the real sunset.</span></h1>
     <p class="lede">An animated pixel wallpaper that lives behind your icons, with pixel widgets on top.
       The light is not a loop on a timer: the scene reads the sun's actual altitude and azimuth at your
       location, so golden hour is golden when it is golden.</p>
     <div class="cta">
-      <a class="button" href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest">Download for macOS</a>
+      <a class="button" href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest/download/EYB-Desktop-mac.zip">Download for macOS</a>
+      <a class="button" href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest/download/EYB-Desktop-win.zip">Download for Windows</a>
       <a class="button secondary" href="https://github.com/lisa-eyb-work/eyb-desktop">Source on GitHub</a>
     </div>
-    <p class="note">Intel build, unsigned. First launch: right-click the app, choose Open. Free and open source.</p>
-    <div class="shot"><img src="img/aswan.jpg" alt="The Aswan sunset scene with the pixel widget stack"></div>
+    <p class="note">macOS: Intel, 11 or newer. Windows: 10 or newer, 64-bit. Both builds are unsigned, so the
+      first launch asks you to confirm once. Free and open source.</p>
+    <div class="shot"><img src="img/night.jpg" alt="The Aswan scene at night, the fisherman on the bank, with the pixel widget stack on the right"></div>
+    <p class="note">The Aswan scene at night: the fisherman on the bank, the cruise ship, and the widget stack.</p>
   </section>
 
-  <h2>THREE SCENES</h2>
-  <div class="gallery">
+  <h2>FOUR SCENES, FOUR HOURS</h2>
+  <div class="gallery two">
+    <div class="card">
+      <img src="img/day.jpg" alt="Aswan in daylight">
+      <div class="body"><h3>ASWAN, DAY</h3><p>Hard light, blue water, the feluccas at their moorings.</p></div>
+    </div>
     <div class="card">
       <img src="img/aswan.jpg" alt="Aswan sunset">
       <div class="body"><h3>ASWAN SUNSET</h3><p>The Nile, the Nubian village on the far bank, feluccas drifting home.</p></div>
@@ -99,29 +107,51 @@
   </div>
   <p class="note">A scene is a folder with a <code>scene.json</code> and a page. Write your own and the menu bar picks it up.</p>
 
+  <h2>WIDGETS</h2>
+  <div class="shot"><img src="img/widgets.jpg" alt="The widget stack: clock, CPU, RAM, disk, power, prayer times, Hijri date, weather"></div>
+  <p class="note">Clock, CPU, RAM, disk and power out of the box, then prayer times, Hijri date and weather.
+    Drag any card anywhere and it stays there.</p>
+
+  <div class="shot"><img src="img/real-desktop.jpg" alt="EYB Desktop running on a real Mac desktop, with the widget stack on the right"></div>
+  <p class="note">On a real desktop: the night scene behind the desktop icons, the widget stack down the right edge.</p>
+
   <h2>WHAT IT DOES</h2>
   <div class="features">
     <div class="feature"><h3>REAL SUN</h3><p>NOAA solar position for your coordinates: sunrise, sunset, the sun's place in the frame and the colour of the sky.</p></div>
     <div class="feature"><h3>WIDGETS</h3><p>Clock, CPU, RAM and disk out of the box, plus prayer times, Hijri date and weather. Each is a ~30 line script.</p></div>
     <div class="feature"><h3>OFFLINE PRAYER TIMES</h3><p>Computed from the sun on your machine, ten calculation methods, no account and no API key.</p></div>
     <div class="feature"><h3>KIND TO THE BATTERY</h3><p>30 fps on power, 8 on battery, 2 when the machine is idle, paused while the screen is locked.</p></div>
-    <div class="feature"><h3>BACKGROUND APP</h3><p>No Dock icon, no Cmd+Tab. One menu bar item, next to the clock, and an optional launch at login.</p></div>
+    <div class="feature"><h3>BACKGROUND APP</h3><p>No Dock icon and no taskbar button. One icon next to the clock, in the menu bar on macOS and the notification area on Windows, with an optional launch at login.</p></div>
     <div class="feature"><h3>LAYOUT EDITOR</h3><p>Drag any card anywhere, resize it from the corner, and it stays there. The layer ignores the mouse when you are not editing.</p></div>
-    <div class="feature"><h3>MENU BAR ONLY</h3><p>No Dock icon, no window to manage. Scene and widget toggles live in the menu bar.</p></div>
+    <div class="feature"><h3>NO WINDOW TO MANAGE</h3><p>Scene, widgets, layout and the interactive scene are one click away in that icon. Nothing else to keep open.</p></div>
     <div class="feature"><h3>OPEN SOURCE</h3><p>AGPL-3.0. The whole app, the scene format and the widget SDK are in one repository.</p></div>
   </div>
 
   <h2>INSTALL</h2>
+  <h3 class="pixel" style="font-size:13px;color:var(--amber);letter-spacing:1px;margin:0 0 10px">MACOS</h3>
   <ol>
     <li><strong>Homebrew.</strong>
       <pre><code>brew tap lisa-eyb-work/eyb
 brew install --cask eyb-desktop</code></pre></li>
-    <li><strong>Or the zip.</strong> Download <code>EYB-Desktop-mac.zip</code> from
-      <a href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest">the latest release</a>,
+    <li><strong>Or the zip.</strong> Download
+      <a href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest/download/EYB-Desktop-mac.zip"><code>EYB-Desktop-mac.zip</code></a>,
       unzip it and drop <code>EYB Desktop.app</code> into Applications.</li>
     <li><strong>First launch.</strong> The build is not signed with an Apple Developer ID, so right-click
       the app and choose Open once. After that it opens normally.</li>
     <li><strong>Quit.</strong> Menu bar, the sun icon, Quit EYB Desktop.</li>
+  </ol>
+
+  <h3 class="pixel" style="font-size:13px;color:var(--amber);letter-spacing:1px;margin:28px 0 10px">WINDOWS</h3>
+  <ol>
+    <li><strong>The zip.</strong> Download
+      <a href="https://github.com/lisa-eyb-work/eyb-desktop/releases/latest/download/EYB-Desktop-win.zip"><code>EYB-Desktop-win.zip</code></a>
+      and unzip it anywhere. Keep the folder together; <code>EYB Desktop.exe</code> needs the files next to it.</li>
+    <li><strong>First launch.</strong> Windows shows "Windows protected your PC": More info, then Run anyway.
+      The build is not signed with a paid certificate.</li>
+    <li><strong>Where it lives.</strong> No taskbar button. The sun icon sits in the notification area next to
+      the clock; if it is hidden, drag it out from the ^ menu.</li>
+    <li><strong>The desktop.</strong> The scene is placed behind the desktop icons, and put back by itself if
+      Explorer restarts. <strong>Quit</strong> is in the sun icon's menu.</li>
   </ol>
 
   <h2>UPDATES</h2>
@@ -140,7 +170,7 @@ npm start</code></pre>
 
 <footer><div class="wrap">
   EYB Desktop by EYB Tech. AGPL-3.0-or-later. Bundled font: Silkscreen, SIL Open Font License 1.1.
-  Built with Electron. Not affiliated with Apple.
+  Built with Electron. Not affiliated with Apple or Microsoft.
 </div></footer>
 </body>
 </html>
