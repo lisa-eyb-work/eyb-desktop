@@ -97,12 +97,14 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   ok('and the refusal is the Windows message, not a spawn error', !/ENOENT|osascript/.test(refused), refused);
   pic._useApi(null);
 
-  /* With the fallback on, a refusal may legitimately be answered by PowerShell; it
-     just may not come back as if user32 had worked. */
-  pic._useApi({ SystemParametersInfoW() { return 0; } });
-  let viaShell = null;
-  try { viaShell = await pic.set('C:\\Users\\Ahmed\\scene-frame.png'); } catch (e) { /* off Windows there is no PowerShell */ }
-  ok('a PowerShell fallback never claims to be user32', !viaShell || viaShell.via === 'powershell', JSON.stringify(viaShell));
+  /* The fallback itself is only exercised on a real Windows machine (the CI probe
+     does that, and restores the wallpaper afterwards). Here it is a source check:
+     running it would change the wallpaper of whoever ran the self-test, which is
+     exactly what the first Windows run of this file did. */
+  const winSource = read('src/platform/win32-picture.js');
+  ok('the PowerShell fallback reports itself, never user32',
+    /via: 'powershell'/.test(winSource) && /via: 'user32'/.test(winSource));
+  ok('a test can switch the fallback off', /allowShell/.test(winSource) && /shell === false/.test(winSource));
   pic._useApi(null);
 
   ok('a PowerShell path is single-quoted with the quote doubled',
