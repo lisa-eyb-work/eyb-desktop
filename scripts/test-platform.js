@@ -36,7 +36,10 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   ok('the dispatcher names no shell command', !/osascript|powershell|execFile|child_process/.test(code));
   ok('it asks the platform layer instead', /require\('\.\.\/platform'\)/.test(code));
   ok('it reports whether this platform can set a picture', typeof dispatcher.supported() === 'boolean');
-  ok('this platform answers honestly', dispatcher.supported() === onMac, 'supported=' + dispatcher.supported() + ' on ' + process.platform);
+  /* Both desktop targets have a way to do it: System Events on macOS, user32 on
+     Windows. Everything else has to say no. */
+  const expected = process.platform === 'darwin' || process.platform === 'win32';
+  ok('this platform answers honestly', dispatcher.supported() === expected, 'supported=' + dispatcher.supported() + ' on ' + process.platform);
   if (!dispatcher.supported()) {
     let msg = '';
     try { await dispatcher.setPicture('/tmp/x.png'); } catch (e) { msg = e.message; }
@@ -84,10 +87,19 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   ok('it asks for MAX_PATH characters', getCalls[0] && getCalls[0][1] === 260, String(getCalls[0] && getCalls[0][1]));
   ok('it reads the previous wallpaper back', current === 'C:\\old-wallpaper.png', current);
 
+  /* user32 refusing must not read as success. On Windows the PowerShell fallback
+     is really there and may well answer (it did on the runner), which is a fine
+     outcome as long as it says so; off Windows it cannot, and the error has to name
+     the picture rather than a spawn. */
   pic._useApi({ SystemParametersInfoW() { return 0; } });
   let refused = '';
-  try { await pic.set('C:\\Users\\Ahmed\\scene-frame.png'); } catch (e) { refused = e.message; }
-  ok('a refused call is an error worth showing, not a silent success', /would not take the picture/i.test(refused), refused);
+  let fallback = null;
+  try { fallback = await pic.set('C:\\Users\\Ahmed\\scene-frame.png'); } catch (e) { refused = e.message; }
+  const honest = fallback ? fallback.via === 'powershell' : /would not take the picture/i.test(refused);
+  ok('a refused user32 call never reads as success', honest, fallback ? 'via ' + fallback.via : refused);
+  if (process.platform !== 'win32') {
+    ok('off Windows it fails with a message worth showing', /would not take the picture/i.test(refused), refused);
+  }
   pic._useApi(null);
 
   ok('a PowerShell path is single-quoted with the quote doubled',
