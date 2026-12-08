@@ -1,6 +1,30 @@
 'use strict';
 
 const path = require('path');
+const { execFile } = require('child_process');
+
+/* The desktop picture on macOS, through System Events: the only way to set it from
+   an app without native code. It costs one Automation permission prompt the first
+   time, and a denial comes back as error -1743, which the caller turns into the
+   System Settings hint. */
+const OSA = '/usr/bin/osascript';
+
+function osa(script) {
+  return new Promise((resolve, reject) => {
+    execFile(OSA, ['-e', script], { timeout: 20000 }, (err, stdout, stderr) => {
+      if (err) {
+        const msg = String(stderr || err.message || '').trim();
+        reject(new Error(msg || 'osascript failed'));
+        return;
+      }
+      resolve(String(stdout).trim());
+    });
+  });
+}
+
+function quote(file) {
+  return '"' + String(file).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+}
 
 /* The menu bar icon, embedded so the item can never end up invisible because a
    file was missing or unreadable (the app ships inside an asar archive, and
@@ -43,6 +67,18 @@ module.exports = {
   attach(win, kind) {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
     win.setIgnoreMouseEvents(true, { forward: false });
+  },
+
+  /* Set and read the desktop picture. Every display gets the same picture. */
+  desktopPicture: {
+    supported: true,
+    current() {
+      return osa('tell application "System Events" to get picture of desktop 1');
+    },
+    set(file) {
+      return osa('tell application "System Events" to tell every desktop to set picture to ' + quote(file))
+        .then(() => ({ file, via: 'system-events' }));
+    }
   },
 
   trayIcon(appPath) {

@@ -32,6 +32,16 @@ module.exports = {
     win.setIgnoreMouseEvents(true);
   },
 
+  /* No desktop picture here: a window is the only thing Linux can be given, so the
+     feature is off and the app says so instead of calling a command that is not
+     there. */
+  desktopPicture: {
+    supported: false,
+    reason: 'Changing the desktop picture is not supported on Linux.',
+    current() { return Promise.reject(new Error(this.reason)); },
+    set() { return Promise.reject(new Error(this.reason)); }
+  },
+
   trayIcon(appPath) {
     return path.join(appPath, 'assets', 'trayTemplate.png');
   },

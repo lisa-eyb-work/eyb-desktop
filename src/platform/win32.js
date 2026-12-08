@@ -1,7 +1,9 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const desktop = require('./win32-desktop');
+const picture = require('./win32-picture');
 
 /* Windows has no desktop-level window type, so the scene window is reparented
    into the WorkerW window Explorer keeps behind the desktop icons; see
@@ -46,13 +48,32 @@ module.exports = {
      diagnostics run. */
   desktopStatus() { return desktop.status(); },
 
+  /* A template image is a macOS idea: black with alpha, tinted by the system. On
+     Windows the same file would be a black glyph on a dark taskbar, so the Windows
+     icon is drawn in colour (amber sun, teal water) and shipped as a multi-size
+     .ico. */
   trayIcon(appPath) {
-    return path.join(appPath, 'assets', 'trayTemplate.png');
+    return path.join(appPath, 'assets', 'tray-win.ico');
   },
 
+  /* fs is asar-aware inside Electron, nativeImage.createFromPath is not, and the
+     icon has to load from inside the packaged app. */
   prepareTrayImage(nativeImage, iconPath) {
-    return nativeImage.createFromPath(iconPath);
+    try {
+      const buffer = fs.readFileSync(iconPath);
+      const img = nativeImage.createFromBuffer(buffer);
+      if (!img.isEmpty()) return img;
+    } catch (e) { /* fall back to the template below */ }
+    try {
+      return nativeImage.createFromPath(path.join(path.dirname(path.dirname(iconPath)), 'assets', 'trayTemplate.png'));
+    } catch (e) {
+      return nativeImage.createEmpty();
+    }
   },
+
+  /* Windows sets the wallpaper through SystemParametersInfoW; see
+     win32-picture.js. This is the path 1.4.2 was missing: it called osascript. */
+  desktopPicture: picture,
 
   goBackground(app) {
     /* A Windows build has no LSUIElement; the tray keeps the app alive and the

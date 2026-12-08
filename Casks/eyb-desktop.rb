@@ -1,5 +1,5 @@
 cask "eyb-desktop" do
-  version "1.4.2"
+  version "1.4.3"
   sha256 "2097d5af009092f832bc06ea0ce9dbafa659e38c8de76ae77fcdda16cebcbe45"
 
   url "https://github.com/lisa-eyb-work/eyb-desktop/releases/download/v#{version}/EYB-Desktop-mac.zip"

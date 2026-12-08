@@ -394,8 +394,27 @@
     if (e.key === 'Escape' && api.close) api.close();
   });
 
+  /* Which rows mean anything on this OS. The menu bar is macOS's own layer and its
+     System Setting has no Windows equivalent, so the row is not shown there; the
+     desktop picture has a different caveat on each platform. */
+  function applyPlatform() {
+    var plat = api.platform || '';
+    if (plat === 'darwin') document.body.classList.add('mac');
+    if (plat !== 'darwin') {
+      $$('[data-macos-only]').forEach(function (n) { n.style.display = 'none'; });
+    }
+    var slot = $('[data-platform-note]');
+    if (slot) {
+      slot.textContent = plat === 'darwin'
+        ? 'macOS asks once for permission to change the picture.'
+        : plat === 'win32'
+          ? 'Windows keeps your old wallpaper and puts it back when you switch this off.'
+          : '';
+    }
+  }
+
   function boot() {
-    if (api.platform === 'darwin') document.body.classList.add('mac');
+    applyPlatform();
     var loads = [
       api.config ? api.config() : Promise.resolve(null),
       api.cities ? api.cities() : Promise.resolve([]),

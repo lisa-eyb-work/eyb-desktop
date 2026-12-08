@@ -33,13 +33,13 @@
           <span class="lbl">SCENE AS DESKTOP PICTURE</span>
           <button class="sw" data-desktop-picture aria-label="Scene as desktop picture"><i></i></button>
         </div>
-        <div class="note">Keeps a still frame of the scene in the menu bar strip and in screenshots.
-          macOS asks once for permission to change the picture.</div>
-        <div class="row" style="margin-top:8px">
+        <div class="note" data-desktop-picture-note>Keeps a still frame of the scene as the system wallpaper, so a
+          screenshot or the lock screen still shows the scene. <span data-platform-note></span></div>
+        <div class="row" data-macos-only style="margin-top:8px">
           <span class="lbl">HIDE MENU BAR</span>
           <button class="btn" data-action="menubar">OPEN SYSTEM SETTING</button>
         </div>
-        <div class="note">The strip above the scene is macOS's own layer, not part of the app. Hiding the
+        <div class="note" data-macos-only>The strip above the scene is macOS's own layer, not part of the app. Hiding the
           menu bar makes the scene run edge to edge; this button opens the System Setting, it does not
           change it for you.</div>
       </div>

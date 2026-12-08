@@ -65,7 +65,8 @@ function rebuild(sceneId) {
   const scene = scenes.resolve(sceneId || settings.get().scene);
   windows.buildAll(scene, settings.get());
   broadcastState();
-  if (settings.get().desktopPicture && settings.get().desktopPicture.on) {
+  const cfg = settings.get();
+  if (cfg.desktopPicture && cfg.desktopPicture.on && desktopPicture.supported()) {
     setTimeout(() => { useSceneAsDesktopPicture(true); }, 1500);
   }
 }
@@ -88,12 +89,25 @@ function setLayoutMode(on) {
   return ui.layoutMode;
 }
 
-/* Screenshot fallback: render the current frame of the scene and give it to macOS
-   as the desktop picture. A still frame, one Automation permission prompt, and the
-   scene survives a screenshot even where the live desktop-level window does not. */
+/* Screenshot fallback: render the current frame of the scene and give it to the OS
+   as the desktop picture, so a screenshot or the lock screen shows the scene even
+   where the live window does not. Which command does that is the platform layer's
+   business (System Events on macOS, SystemParametersInfoW on Windows); a platform
+   with neither answers `supported: false` and is never asked. */
 async function useSceneAsDesktopPicture(on) {
   const cfg = settings.get();
   const saved = (cfg.desktopPicture && cfg.desktopPicture.saved) || null;
+
+  /* 1.4.2 called /usr/bin/osascript on Windows and put a dialog in front of the
+     user at every launch. Nothing below runs unless the platform has a way to do
+     it, and the switch is put back to off rather than left on and inert. */
+  if (!desktopPicture.supported()) {
+    if (cfg.desktopPicture && (cfg.desktopPicture.on || cfg.desktopPicture.saved)) {
+      settings.set({ desktopPicture: { on: false, saved: null } });
+    }
+    tray.build(onChange);
+    return { on: false, error: desktopPicture.reason() };
+  }
 
   if (!on) {
     if (saved) {
@@ -117,14 +131,20 @@ async function useSceneAsDesktopPicture(on) {
     return { on: true, file };
   } catch (e) {
     const message = String(e && e.message || e);
-    const denied = /-1743|not authoriz|not allowed/i.test(message);
+    /* -1743 is macOS refusing the Automation prompt; it means nothing on Windows,
+       where the failure is a refused SystemParametersInfoW. */
+    const denied = process.platform === 'darwin' && /-1743|not authoriz|not allowed/i.test(message);
+    let detail = message;
+    if (denied) {
+      detail = 'macOS needs permission for this: System Settings -> Privacy & Security -> Automation -> EYB Desktop, and switch on System Events. Then try the menu item again.';
+    } else if (process.platform === 'win32') {
+      detail = message + '\n\nWindows would not take the picture. The scene itself keeps running; this only affects the still frame kept as the wallpaper.';
+    }
     try {
       await dialog.showMessageBox({
         type: 'info',
         message: 'EYB Desktop could not change the desktop picture',
-        detail: denied
-          ? 'macOS needs permission for this: System Settings -> Privacy & Security -> Automation -> EYB Desktop, and switch on System Events. Then try the menu item again.'
-          : message,
+        detail: detail,
         buttons: ['OK']
       });
     } catch (e2) { /* a dialog is a courtesy, not the outcome */ }
@@ -294,6 +314,9 @@ function registerIpc() {
     return tray.setLoginItem(!!on);
   });
   ipcMain.handle('eyb:open-system', (_e, pane) => {
+    /* x-apple.systempreferences is a macOS URL: on Windows it opens nothing, so
+       the button is hidden there and this refuses instead of doing nothing. */
+    if (process.platform !== 'darwin') return false;
     const url = pane === 'menubar'
       ? 'x-apple.systempreferences:com.apple.ControlCenter-Settings.extension'
       : 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension';
@@ -316,7 +339,8 @@ function writeDiag() {
       at: new Date().toISOString(),
       version: app.getVersion(),
       electron: process.versions.electron,
-      macOS: require('os').release(),
+      os: require('os').release(),
+      desktopPicture: { supported: desktopPicture.supported(), on: !!(settings.get().desktopPicture && settings.get().desktopPicture.on) },
       arch: process.arch,
       backgroundApp: platform.id === 'darwin' ? 'LSUIElement + accessory' : platform.id,
       tray: t ? { exists: true, bounds: t.getBounds(), empty: t.__eybEmpty === true } : { exists: false },
@@ -361,6 +385,10 @@ function start() {
     diagHook();
 
     settings.init(app.getPath('userData'));
+    if (!desktopPicture.supported()) {
+      const pic = settings.get().desktopPicture || {};
+      if (pic.on || pic.saved) settings.set({ desktopPicture: { on: false, saved: null } });
+    }
     settingsWindow.init(APP_PATH);
     location.init(app.getPath('userData'));
     weather.init(app.getPath('userData'));

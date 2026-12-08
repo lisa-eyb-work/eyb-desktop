@@ -1,7 +1,7 @@
 {
   "name": "eyb-desktop",
   "productName": "EYB Desktop",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Animated pixel desktop wallpaper and widgets for macOS, built with Electron. Scenes follow the real sun, widgets are pluggable, Arabic prayer times and Hijri date are built in.",
   "main": "main.js",
   "author": "EYB Tech",
@@ -17,7 +17,7 @@
   },
   "scripts": {
     "start": "electron .",
-    "check": "node scripts/check.js",
+    "check": "node scripts/check.js && node scripts/test-platform.js",
     "package:mac": "electron-packager . \"EYB Desktop\" --platform=darwin --arch=x64 --app-bundle-id=com.eybtech.desktop --extend-info=build/Info.plist --overwrite --out=out",
     "package:win": "electron-packager . \"EYB Desktop\" --platform=win32 --arch=x64 --app-bundle-id=com.eybtech.desktop --asar.unpack=\"**/*.node\" --overwrite --out=out"
   },
