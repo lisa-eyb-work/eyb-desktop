@@ -83,14 +83,24 @@ function hosts(a) {
   return list;
 }
 
+function num(v) {
+  /* koffi hands pointer-sized integers back as BigInt and struct fields as
+     numbers; this makes either usable without mixing the two. */
+  if (typeof v === 'bigint') return Number(v);
+  return Number(v) || 0;
+}
+
 function rect(a, hwnd, client) {
   try {
-    const r = client ? a.GetClientRect(hwnd, {}) : a.GetWindowRect(hwnd, {});
-    if (!r) return null;
-    const width = Number(r.right - r.left);
-    const height = Number(r.bottom - r.top);
-    if (width <= 0 || height <= 0) return null;
-    return { x: Number(r.left), y: Number(r.top), width: width, height: height };
+    /* The out struct is filled in the object that is passed in; the call itself
+       returns the Win32 BOOL, not the rect. */
+    const r = {};
+    const ok = client ? a.GetClientRect(hwnd, r) : a.GetWindowRect(hwnd, r);
+    if (!ok) return null;
+    const width = num(r.right) - num(r.left);
+    const height = num(r.bottom) - num(r.top);
+    if (!(width > 0) || !(height > 0)) return null;
+    return { x: num(r.left), y: num(r.top), width: width, height: height };
   } catch (e) {
     return null;
   }
@@ -155,8 +165,9 @@ function attach(win, display) {
   try {
     const hwnd = handleOf(win);
     a.SetParent(hwnd, host.hwnd);
-    const style = a.GetWindowLongPtrW(hwnd, GWL_STYLE);
-    a.SetWindowLongPtrW(hwnd, GWL_STYLE, style | BigInt(WS_CHILD));
+    const raw = a.GetWindowLongPtrW(hwnd, GWL_STYLE);
+    const style = (typeof raw === 'bigint' ? raw : BigInt(Math.trunc(num(raw)))) | BigInt(WS_CHILD);
+    a.SetWindowLongPtrW(hwnd, GWL_STYLE, style);
     const box = rect(a, host.hwnd, true) || host.rect || { width: 1920, height: 1080 };
     a.SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, box.width, box.height,
       SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
@@ -178,7 +189,7 @@ function watch(win, host) {
     if (!a || !win || win.isDestroyed()) { unwatch(); return; }
     try {
       const hwnd = handleOf(win);
-      if (!a.IsWindow(host.hwnd) || a.GetParent(hwnd) !== host.hwnd) {
+      if (!a.IsWindow(host.hwnd) || String(a.GetParent(hwnd)) !== String(host.hwnd)) {
         unwatch();
         attach(win, null);
       }
