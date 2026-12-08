@@ -32,11 +32,11 @@ app.whenReady().then(async () => {
     return;
   }
 
-  let koffi = null;
   try {
-    koffi = require('koffi/package.json').version;
     require('koffi');
-    report.koffi = { version: koffi, loaded: true };
+    let version = 'unknown';
+    try { version = require('koffi/package.json').version; } catch (e) { /* exports map */ }
+    report.koffi = { version: version, loaded: true };
   } catch (e) {
     report.koffi = { loaded: false, error: e.message };
   }

@@ -33,12 +33,16 @@ function load() {
   if (api || loadError) return api;
   try {
     const koffi = require('koffi');
+    /* koffi's exports map hides package.json, so a version read must not be able
+       to take the whole load down with it (it did, on the first Windows build). */
+    let koffiVersion = 'unknown';
+    try { koffiVersion = require('koffi/package.json').version; } catch (e) { /* exports map */ }
     const user32 = koffi.load('user32.dll');
     structs = {
       RECT: koffi.struct('EYBWin32Rect', { left: 'long', top: 'long', right: 'long', bottom: 'long' })
     };
     api = {
-      version: (require('koffi/package.json') || {}).version || 'unknown',
+      version: koffiVersion,
       FindWindowW: user32.func('uint64 FindWindowW(str16 lpClassName, str16 lpWindowName)'),
       FindWindowExW: user32.func('uint64 FindWindowExW(uint64 hWndParent, uint64 hWndChildAfter, str16 lpszClass, str16 lpszWindow)'),
       SendMessageTimeoutW: user32.func('intptr_t SendMessageTimeoutW(uint64 hWnd, uint32 Msg, uint64 wParam, intptr_t lParam, uint32 fuFlags, uint32 uTimeout, void *lpdwResult)'),
