@@ -26,6 +26,10 @@ const PS_FLAGS = SPIF_UPDATEINIFILE | SPIF_SENDCHANGE;
 
 let api = null;
 let loadError = null;
+/* The PowerShell fallback is real, so a self-test that wants to see what a refused
+   user32 call does must be able to switch it off: otherwise the test would set the
+   machine's actual wallpaper. On by default, off only for the test seam. */
+let allowShell = true;
 
 function load() {
   if (api || loadError) return api;
@@ -110,6 +114,9 @@ async function setPicture(file) {
     } catch (e) {
       /* Fall through to PowerShell: a 0 from user32 and a broken koffi both land
          here, and PowerShell either works or gives a message worth showing. */
+      if (!allowShell) {
+        throw new Error('Windows would not take the picture: ' + ((e && e.message) || e));
+      }
       try {
         await psSet(file);
         return { file, via: 'powershell' };
@@ -118,6 +125,7 @@ async function setPicture(file) {
       }
     }
   }
+  if (!allowShell) throw new Error('Windows would not take the picture: user32 could not be loaded (' + (loadError || 'unknown') + ')');
   await psSet(file);
   return { file, via: 'powershell' };
 }
@@ -133,6 +141,7 @@ async function currentPicture() {
       }
     } catch (e) { /* the registry below is the fallback */ }
   }
+  if (!allowShell) return '';
   return psGet();
 }
 
@@ -141,8 +150,13 @@ module.exports = {
   set: setPicture,
   current: currentPicture,
   /* Test seam: the CI runner is Linux, so the argument shapes are checked against
-     a stub user32 rather than the real one. */
-  _useApi(a) { api = a; loadError = a ? null : loadError; },
+     a stub user32 rather than the real one. `{ shell: false }` keeps a test from
+     touching the machine's real wallpaper through the PowerShell fallback. */
+  _useApi(a, opts) {
+    api = a;
+    if (a) loadError = null;
+    allowShell = !(opts && opts.shell === false);
+  },
   _widePath: widePath,
   _readWide: readWide,
   _psQuote: psQuote,
