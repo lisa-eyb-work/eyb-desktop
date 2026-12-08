@@ -159,6 +159,11 @@
         if (!shown && raf) { cancelAnimationFrame(raf); raf = null; }
       },
       isShown: function () { return shown; },
+      /* The overlay is a layer like the art's, so a rebuild of the art stack puts
+         new canvases on top of it and the people vanish behind the scene. The
+         scene calls raise() after every rebuild to keep them in front. */
+      raise: function () { if (overlay.parentNode) frame.appendChild(overlay); },
+      element: function () { return overlay; },
       body: function () { return body; },
       world: world,
       /* A hook for the render harness and for a diag run: drive the same path a

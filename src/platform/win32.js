@@ -1,13 +1,12 @@
 'use strict';
 
 const path = require('path');
+const desktop = require('./win32-desktop');
 
-/* Windows support is phase 3. The window is already borderless, click-through and
-   out of the taskbar, so the app runs; what Windows does not give us yet is the
-   "behind the desktop icons" placement. Electron has no desktop-level window type
-   on Windows, so that needs a native step (parenting a window to the WorkerW
-   window behind Explorer's icons, or drawing onto the desktop's own window). Until
-   then the scene sits as a normal bottom-most window. */
+/* Windows has no desktop-level window type, so the scene window is reparented
+   into the WorkerW window Explorer keeps behind the desktop icons; see
+   win32-desktop.js. When that is not possible the scene stays a normal bottom-most
+   window, which still works, and status() says why. */
 module.exports = {
   id: 'win32',
   name: 'Windows',
@@ -36,7 +35,16 @@ module.exports = {
     win.setAlwaysOnTop(false);
     win.setIgnoreMouseEvents(true);
     win.setVisibleOnAllWorkspaces(true);
+    /* The scene belongs behind the desktop icons. Everything else (the widget
+       layer) is a normal window and stays one. */
+    if (kind === 'scene') {
+      try { desktop.attach(win); } catch (e) { /* stays a bottom-most window */ }
+    }
   },
+
+  /* What happened to the desktop placement, for the settings window and the
+     diagnostics run. */
+  desktopStatus() { return desktop.status(); },
 
   trayIcon(appPath) {
     return path.join(appPath, 'assets', 'trayTemplate.png');
@@ -53,7 +61,7 @@ module.exports = {
   },
 
   notes: [
-    'No desktop-level window type on Windows yet: the scene is a bottom-most window.',
-    'Packaging for Windows is wired in package.json (npm run package:win) but untested.'
+    'The scene window is reparented into Explorer\'s WorkerW window, so it sits behind the desktop icons.',
+    'If Explorer has no WorkerW (a locked-down session), the scene stays a bottom-most window.'
   ]
 };

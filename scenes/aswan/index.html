@@ -223,6 +223,8 @@ function build(set) {
     frame.appendChild(cv);
     nodes.push({ name: name, depth: DEPTH[name] || 0.3, cv: cv });
   });
+  /* New art canvases land on top of the people; put them back in front. */
+  if (life) life.raise();
   apply();
 }
 
@@ -270,7 +272,10 @@ function startLife() {
     waterY: 311,
     bankY: 300
   });
-  life.show(interactive);
+  /* The fisherman is part of the scene, not a feature of the interactive mode:
+     he stands on the bank in every set, at every hour. The setting decides
+     whether the pointer can pick him up. */
+  life.show(true);
   return life;
 }
 
@@ -288,7 +293,7 @@ scene.onUpdate(function (s) {
   }
   if (s && typeof s.interactive === 'boolean' && s.interactive !== interactive) {
     interactive = s.interactive;
-    startLife().show(interactive);
+    startLife().show(true);
   }
   const want = setFor(night);
   if (want !== current) build(want);
