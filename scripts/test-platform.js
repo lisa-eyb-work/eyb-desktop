@@ -87,19 +87,22 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   ok('it asks for MAX_PATH characters', getCalls[0] && getCalls[0][1] === 260, String(getCalls[0] && getCalls[0][1]));
   ok('it reads the previous wallpaper back', current === 'C:\\old-wallpaper.png', current);
 
-  /* user32 refusing must not read as success. On Windows the PowerShell fallback
-     is really there and may well answer (it did on the runner), which is a fine
-     outcome as long as it says so; off Windows it cannot, and the error has to name
-     the picture rather than a spawn. */
-  pic._useApi({ SystemParametersInfoW() { return 0; } });
+  /* user32 refusing must not read as success, and the test must not fall through to
+     PowerShell and set the machine's real wallpaper to a path that does not exist
+     (it did, on the first Windows run of this file). */
+  pic._useApi({ SystemParametersInfoW() { return 0; } }, { shell: false });
   let refused = '';
-  let fallback = null;
-  try { fallback = await pic.set('C:\\Users\\Ahmed\\scene-frame.png'); } catch (e) { refused = e.message; }
-  const honest = fallback ? fallback.via === 'powershell' : /would not take the picture/i.test(refused);
-  ok('a refused user32 call never reads as success', honest, fallback ? 'via ' + fallback.via : refused);
-  if (process.platform !== 'win32') {
-    ok('off Windows it fails with a message worth showing', /would not take the picture/i.test(refused), refused);
-  }
+  try { await pic.set('C:\\Users\\Ahmed\\scene-frame.png'); } catch (e) { refused = e.message; }
+  ok('a refused user32 call never reads as success', /would not take the picture/i.test(refused), refused);
+  ok('and the refusal is the Windows message, not a spawn error', !/ENOENT|osascript/.test(refused), refused);
+  pic._useApi(null);
+
+  /* With the fallback on, a refusal may legitimately be answered by PowerShell; it
+     just may not come back as if user32 had worked. */
+  pic._useApi({ SystemParametersInfoW() { return 0; } });
+  let viaShell = null;
+  try { viaShell = await pic.set('C:\\Users\\Ahmed\\scene-frame.png'); } catch (e) { /* off Windows there is no PowerShell */ }
+  ok('a PowerShell fallback never claims to be user32', !viaShell || viaShell.via === 'powershell', JSON.stringify(viaShell));
   pic._useApi(null);
 
   ok('a PowerShell path is single-quoted with the quote doubled',
