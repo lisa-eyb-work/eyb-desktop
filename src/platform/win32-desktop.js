@@ -111,22 +111,33 @@ function contains(r, x, y) {
 }
 
 /* The wallpaper host is the WorkerW that has the icon view (SHELLDLL_DefView) as
-   a child; the one we can parent to is the next WorkerW after it, and Progman is
-   the fallback when the shell keeps the icons there instead. */
+   a child; the one we can parent to is the next WorkerW after it. What matters
+   more than the ordering is size: a session with no real shell (a CI runner, a
+   service account) still has WorkerW windows, but they are small tool windows, and
+   parenting the scene into one of those would put it in a 136x39 box. So a
+   candidate has to cover the display it is meant for, and when nothing does, we
+   attach nothing and say so. */
 function pick(a, list, display) {
-  const shell = list.find((h) => h.kind === 'WorkerW' && a.FindWindowExW(h.hwnd, 0n, 'SHELLDLL_DefView', null));
   const workers = list.filter((h) => h.kind === 'WorkerW');
+  const scale = display ? (display.scaleFactor || 1) : 1;
+  const expected = display
+    ? { x: Math.round(display.bounds.x * scale), y: Math.round(display.bounds.y * scale), width: Math.round(display.bounds.width * scale), height: Math.round(display.bounds.height * scale) }
+    : null;
+  const needed = expected ? expected.width * expected.height * 0.5 : 320 * 200;
+  const big = (h) => !!h.rect && h.rect.width * h.rect.height >= needed;
 
-  if (display) {
-    const x = Math.round(display.bounds.x * (display.scaleFactor || 1));
-    const y = Math.round(display.bounds.y * (display.scaleFactor || 1));
-    const covering = workers.find((h) => contains(h.rect, x, y));
-    if (covering) return covering;
+  const shell = workers.find((h) => big(h) && a.FindWindowExW(h.hwnd, 0n, 'SHELLDLL_DefView', null));
+  const full = workers.filter(big).sort((x, y) => (y.rect.width * y.rect.height) - (x.rect.width * x.rect.height));
+
+  if (expected) {
+    const covering = full.find((h) => contains(h.rect, expected.x, expected.y));
+    if (covering && (!shell || covering.hwnd !== shell.hwnd)) return covering;
   }
-  const other = workers.find((h) => !shell || h.hwnd !== shell.hwnd);
+  const other = full.find((h) => !shell || h.hwnd !== shell.hwnd);
   if (other) return other;
   if (shell) return shell;
-  const progman = list.find((h) => h.kind === 'Progman');
+  if (expected) return null;
+  const progman = list.find((h) => h.kind === 'Progman' && big(h));
   return progman || null;
 }
 
@@ -157,8 +168,8 @@ function attach(win, display) {
     status = {
       attached: false,
       host: null,
-      reason: 'no WorkerW behind the desktop icons',
-      hosts: list.map((h) => h.kind)
+      reason: 'no full-screen WorkerW behind the desktop icons',
+      hosts: list.map((h) => ({ kind: h.kind, rect: h.rect }))
     };
     return status;
   }
