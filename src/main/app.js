@@ -77,7 +77,12 @@ function rebuild(sceneId) {
 function setLayoutMode(on) {
   ui.layoutMode = !!on;
   const win = windows.widgetWindow();
-  if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!ui.layoutMode, { forward: true });
+  if (win && !win.isDestroyed()) {
+    /* Leaving the editor used to put the layer back to ignoring the mouse, which
+       killed the interactive scene until the setting was toggled again. */
+    const keepForScene = !ui.layoutMode && windows.lastInteractive();
+    win.setIgnoreMouseEvents(!ui.layoutMode && !keepForScene, { forward: true });
+  }
   windows.send('eyb:layout-edit', ui.layoutMode);
   tray.build(onChange);
   return ui.layoutMode;
