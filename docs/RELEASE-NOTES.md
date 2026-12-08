@@ -31,3 +31,7 @@ A Windows build, and two fixes to the living scene.
   again.
 - `EYB-Desktop-win.zip`: Windows x64. The app is not signed either, so the first
   launch is More info, then Run anyway.
+
+### Checksums
+- `EYB-Desktop-mac.zip` sha256 `2097d5af009092f832bc06ea0ce9dbafa659e38c8de76ae77fcdda16cebcbe45` (105,386,218 bytes)
+- `EYB-Desktop-win.zip` sha256 `eb3ac7c6f4c5611584bfd9e1ddee9fb0a88a655b68daa3da6339100efe277df0` (112,235,159 bytes)
