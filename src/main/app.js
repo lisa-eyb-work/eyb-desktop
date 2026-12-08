@@ -134,6 +134,9 @@ function onChange(what) {
     settingsWindow.open();
   } else if (what === 'desktop-picture-on' || what === 'desktop-picture-off') {
     useSceneAsDesktopPicture(what === 'desktop-picture-on');
+  } else if (what === 'interactive') {
+    windows.setInteractive(settings.get());
+    broadcastState();
   } else if (what === 'scene' || what === 'reload') {
     rebuild();
   } else if (what === 'widgets') {
@@ -227,6 +230,11 @@ function registerIpc() {
   ipcMain.on('eyb:pointer-over', (_e, over) => {
     const win = windows.widgetWindow();
     if (!win || win.isDestroyed() || ui.layoutMode) return;
+    /* With the interactive scene on the layer owns the whole display: the scene
+       has to receive clicks everywhere, not only over a card. Turning the mouse
+       back off here is what made the open desktop and the area beside the icons
+       stop responding. */
+    if (windows.lastInteractive()) return;
     win.setIgnoreMouseEvents(!over, { forward: true });
   });
   ipcMain.handle('eyb:save-layout', (_e, layout) => {

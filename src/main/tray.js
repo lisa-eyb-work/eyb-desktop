@@ -90,6 +90,7 @@ function build(onChange) {
     { type: 'separator' },
     { label: 'Scene', submenu: sceneItems.length ? sceneItems : [{ label: 'No scenes found', enabled: false }] },
     { label: 'Widgets', submenu: widgetItems },
+    { label: 'Interactive scene (people react to the mouse)', type: 'checkbox', checked: !!(cfg.sceneOptions && cfg.sceneOptions.interactive), click: (item) => { settings.set({ sceneOptions: { interactive: !!item.checked } }); onChange('interactive'); } },
     { label: 'Edit widget layout', type: 'checkbox', checked: !!ui.layoutMode, click: (item) => onChange(item.checked ? 'layout-on' : 'layout-off') },
     { label: 'Reset widget layout', click: () => onChange('layout-reset') },
     { label: 'Use scene as desktop picture', type: 'checkbox', checked: !!(cfg.desktopPicture && cfg.desktopPicture.on), click: (item) => onChange(item.checked ? 'desktop-picture-on' : 'desktop-picture-off') },

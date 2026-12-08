@@ -181,6 +181,40 @@ console.log('pages');
   ok('settings window is wired to a menu item', /eyb:open-settings/.test(main) && /'settings'/.test(main));
 }
 
+/* The living scene: the people are part of the picture, and the interactive
+   layer has to keep the mouse while it is on. Both were broken in 1.4.1. */
+{
+  const scene = fs.readFileSync(path.join(ROOT, 'scenes', 'aswan', 'index.html'), 'utf8');
+  ok('the people are drawn whatever the interactive setting is', /life\.show\(true\)/.test(scene));
+  ok('a rebuilt scene puts the people back in front', /if \(life\) life\.raise\(\);/.test(scene));
+  ok('the life layer can be raised', /raise: function/.test(fs.readFileSync(path.join(ROOT, 'scenes', 'aswan', 'life.js'), 'utf8')));
+  const main = fs.readFileSync(path.join(ROOT, 'src', 'main', 'app.js'), 'utf8');
+  const over = main.slice(main.indexOf("ipcMain.on('eyb:pointer-over'"), main.indexOf("ipcMain.on('eyb:pointer-over'") + 600);
+  ok('the card-hover rule does not disarm the interactive scene', /windows\.lastInteractive\(\)/.test(over));
+  ok('the tray can turn the interactive scene on',
+    /Interactive scene/.test(fs.readFileSync(path.join(ROOT, 'src', 'main', 'tray.js'), 'utf8')));
+}
+
+/* Windows: the desktop placement module has to load on any platform and say why
+   it did not attach, rather than throw. */
+{
+  let desktop = null;
+  let threw = null;
+  try { desktop = require('../src/platform/win32-desktop'); } catch (e) { threw = e.message; }
+  ok('the windows desktop module loads anywhere', !!desktop && !threw, threw || '');
+  if (desktop) {
+    let st = null;
+    try { st = desktop.status(); } catch (e) { st = { reason: 'threw: ' + e.message }; }
+    ok('it reports a reason when it cannot attach', !!st && typeof st.attached === 'boolean' && (st.attached || !!st.reason), JSON.stringify(st));
+    ok('nothing was attached on this platform', !st.attached);
+  }
+  const win = fs.readFileSync(path.join(ROOT, 'src', 'platform', 'win32.js'), 'utf8');
+  ok('the windows platform places scene windows on the desktop', /win32-desktop/.test(win) && /desktop\.attach\(/.test(win));
+  const flow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'build-mac.yml'), 'utf8');
+  ok('the build workflow has a windows row', /windows-latest/.test(flow) && /EYB-Desktop-win\.zip/.test(flow));
+  ok('the release step only runs on a tag', /if: startsWith\(github\.ref, 'refs\/tags\/'\)/.test(flow));
+}
+
 console.log('');
 if (failures) {
   console.log(failures + ' check(s) failed');
