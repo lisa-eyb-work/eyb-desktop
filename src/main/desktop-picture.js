@@ -1,46 +1,39 @@
 'use strict';
 
-/* The fallback for screenshots.
+/* The desktop picture, as the rest of the app asks for it.
 
-   A window at the macOS desktop level is part of the screen but not part of the
-   user's picture: while the screenshot UI is open macOS shows the real wallpaper,
-   so a capture can come out with the scene missing. The reliable answer is to put
-   the scene itself into the system desktop picture: the app renders the current
-   frame, saves it, and asks macOS to use it. It is a still frame, and it costs one
-   Automation permission prompt the first time.
+   The app keeps a still frame of the scene as the system wallpaper: a window at the
+   desktop level is part of the screen but not part of the user's picture, so a
+   screenshot or the lock screen would otherwise show the old wallpaper. Which
+   command sets it is a platform question, so it lives in the platform layer:
+   System Events on macOS, SystemParametersInfoW on Windows, nothing on Linux.
 
-   Everything here goes through System Events, which is the only way to set the
-   desktop picture from a sandboxed-ish app without native code. */
+   1.4.2 shipped a Windows build whose copy of this module still called
+   /usr/bin/osascript, which does not exist there: every launch put up a dialog and
+   no picture was ever set. Nothing here names a command any more, and `supported`
+   is what the callers ask before they try. */
 
-const { execFile } = require('child_process');
+const platform = require('../platform');
 
-const OSA = '/usr/bin/osascript';
+const backend = (platform && platform.desktopPicture) || null;
 
-function osa(script) {
-  return new Promise((resolve, reject) => {
-    execFile(OSA, ['-e', script], { timeout: 20000 }, (err, stdout, stderr) => {
-      if (err) {
-        const msg = String(stderr || err.message || '').trim();
-        reject(new Error(msg || 'osascript failed'));
-        return;
-      }
-      resolve(String(stdout).trim());
-    });
-  });
+function supported() {
+  return !!(backend && backend.supported);
 }
 
-function quote(file) {
-  return '"' + String(file).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+function reason() {
+  if (backend && backend.reason) return backend.reason;
+  return 'Changing the desktop picture is not supported on ' + ((platform && platform.name) || process.platform) + '.';
 }
 
-/* The picture currently set on the main desktop, so switching off can put it back. */
-function currentPicture() {
-  return osa('tell application "System Events" to get picture of desktop 1');
+async function currentPicture() {
+  if (!supported()) throw new Error(reason());
+  return backend.current();
 }
 
-/* Every display gets the same picture. */
-function setPicture(file) {
-  return osa('tell application "System Events" to tell every desktop to set picture to ' + quote(file));
+async function setPicture(file) {
+  if (!supported()) throw new Error(reason());
+  return backend.set(file);
 }
 
-module.exports = { currentPicture, setPicture };
+module.exports = { supported, reason, currentPicture, setPicture };

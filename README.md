@@ -207,8 +207,10 @@ steps and the update behaviour.
 ## Roadmap
 
 - Windows shipped in v1.4.2: a 64-bit unsigned zip, placed behind the desktop
-  icons with the approach in [docs/windows.md](docs/windows.md). What is still
-  open is a pass on real Windows hardware, since CI runners have no Explorer.
+  icons with the approach in [docs/windows.md](docs/windows.md). v1.4.3 fixed the
+  desktop picture there, which was still going through the macOS command. What is
+  still open is a wider pass on real Windows hardware, since CI runners have no
+  Explorer.
 
 ## License
 

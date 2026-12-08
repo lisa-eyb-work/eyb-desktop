@@ -39,12 +39,29 @@ running, a CI runner), the scene stays a normal bottom-most window and
 
 ## Still worth a pass on real hardware
 
-- Tray icon: `assets/trayTemplate.png` is a macOS template image. Windows shows the
-  PNG as-is; a coloured `.ico` would look native. `prepareTrayImage` in `win32.js`
-  is where that goes.
+- ~~Tray icon: a macOS template image looked wrong on Windows.~~ Fixed in 1.4.3:
+  `assets/tray-win.ico` is the same drawing in colour at five sizes, and
+  `prepareTrayImage` reads it with `fs` so it loads from inside the asar.
 - Auto-start at login, and per-monitor DPI scaling, need a check on a real machine.
 - Multi-monitor: each scene window is placed on the WorkerW whose rect covers that
   display. Explorer does not always create one per monitor; a display with no host
   keeps a bottom-most window.
 - `powerMonitor` events are the same on Windows, so the battery/idle behaviour
   carries over.
+
+## The desktop picture
+
+The app keeps a still frame of the scene as the system wallpaper, so a screenshot
+or the lock screen shows the scene even though a window is not part of the picture.
+
+macOS does this through System Events (`osascript`). Windows does it through
+`SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, path, SPIF_UPDATEINIFILE |
+SPIF_SENDCHANGE)` in `src/platform/win32-picture.js`, with the path passed as a
+UTF-16LE buffer and `SPI_GETDESKWALLPAPER` to read the old one back for the restore.
+user32 is reached with koffi, and PowerShell plus `Add-Type` is the fallback when
+koffi or user32 cannot be loaded.
+
+1.4.2 shipped without that file: the Windows build still called
+`/usr/bin/osascript`, so every launch showed "could not change the desktop picture"
+and nothing was set. `scripts/test-platform.js` now checks the call's arguments
+against a stub user32 on every run, because the CI runner is Linux.

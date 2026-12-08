@@ -1,3 +1,45 @@
+## EYB Desktop 1.4.3
+
+The Windows build could not change the desktop picture. This fixes that, and three
+other Windows edges that only appear on a real machine.
+
+### The desktop picture on Windows
+- 1.4.2 asked macOS to change the wallpaper. On Windows that command does not exist,
+  so the first launch put up "EYB Desktop could not change the desktop picture
+  (spawn /usr/bin/osascript ENOENT)" and the picture was never set.
+- Windows now sets it the Windows way: `SystemParametersInfoW` with
+  `SPI_SETDESKWALLPAPER`, called through user32 with koffi (the dependency the
+  desktop placement already uses), falling back to PowerShell and Add-Type if user32
+  cannot be reached. The frame is written to the app's own folder first.
+- The wallpaper that was there before is read back first, so switching the option
+  off puts it back.
+- A platform with no way to set the picture now says so and leaves the switch off,
+  instead of showing a dialog about a missing command.
+
+### Windows: three smaller things
+- The tray icon is drawn in colour (amber sun, teal water) as a multi-size `.ico`.
+  Windows used to get the black macOS template image, which is invisible on the
+  default dark taskbar.
+- The settings window no longer offers the macOS-only "Hide menu bar" row on
+  Windows, and the desktop picture note says what happens to your wallpaper there.
+- A failed wallpaper change on Windows gets a Windows sentence, not a macOS
+  Automation permission hint.
+
+### Under the hood
+- The desktop picture moved into the platform layer, where the rest of the
+  per-OS behaviour already lives: System Events on macOS, user32 on Windows, an
+  honest "not supported" on Linux.
+- `npm run check` now also runs `scripts/test-platform.js`, which holds the Windows
+  call to its arguments against a stub user32 and fails if a shell command comes back
+  into the shared path.
+
+### Download
+- `EYB-Desktop-mac.zip`: Intel macOS, macOS 11 or newer. The app is not signed with
+  an Apple Developer certificate, so the first launch is right-click, Open, Open
+  again.
+- `EYB-Desktop-win.zip`: Windows x64. The app is not signed either, so the first
+  launch is More info, then Run anyway.
+
 ## EYB Desktop 1.4.2
 
 A Windows build, and two fixes to the living scene.
