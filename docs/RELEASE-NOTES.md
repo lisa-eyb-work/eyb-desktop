@@ -40,6 +40,10 @@ other Windows edges that only appear on a real machine.
 - `EYB-Desktop-win.zip`: Windows x64. The app is not signed either, so the first
   launch is More info, then Run anyway.
 
+### Checksums
+- `EYB-Desktop-mac.zip` sha256 `77a59577712c2b31675f888b4d7615920a708b80deaf3b1d1e5422bffc273d14` (106,146,290 bytes)
+- `EYB-Desktop-win.zip` sha256 `943031b2bddfebb2a926aaad69d641b9396f59d550566d2d26b08e904a214c85` (112,993,242 bytes)
+
 ## EYB Desktop 1.4.2
 
 A Windows build, and two fixes to the living scene.
